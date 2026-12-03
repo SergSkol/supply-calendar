@@ -5,8 +5,24 @@ import { apiRequest, AuthProvider, useAuth } from './AuthContext.jsx';
 const roleNames = { none: 'Pending access', admin: 'Administrator', manager: 'Manager', viewer: 'Viewer' };
 const supplyStatusNames = { draft: 'Draft', 'in progress': 'In progress', closed: 'Closed' };
 const stepStatusNames = { planned: 'Planned', confirmed: 'Confirmed', finished: 'Finished' };
-const emptySupplyForm = () => ({ title: '', product: '', country: '', transport: '', status: 'draft', quantity: 0 });
-const emptyStepForm = () => ({ date: '', title: '', comment: '', status: 'planned', duration: 0 });
+const STEP_COLORS = ['#DCEEFF', '#DFF3E4', '#FFF1CC', '#FCE1E4', '#E9E1FF', '#DDF5F2'];
+const emptySupplyForm = () => ({ title: '', product: '', country: '', status: 'draft', quantity: 0 });
+const emptyStepForm = () => ({ date: '', title: '', comment: '', status: 'planned', color: STEP_COLORS[0], duration: 0 });
+
+function StepColorPalette({ value, onChange }) {
+  return <div className="step-color-palette" role="group" aria-label="Step color">
+    {STEP_COLORS.map((color) => <button
+      type="button"
+      key={color}
+      className={`step-color-option${value === color ? ' selected' : ''}`}
+      style={{ backgroundColor: color }}
+      aria-label={`Choose ${color} step color`}
+      aria-pressed={value === color}
+      title={color}
+      onClick={() => onChange(color)}
+    />)}
+  </div>;
+}
 
 function formatDateInput(date) {
   const year = date.getFullYear();
@@ -32,7 +48,12 @@ function makeDateRange(start, end) {
 
 function displayCalendarDate(value) {
   const [year, month, day] = value.split('-');
-  return `${day}/${month}/${year}`;
+  return `${day}/${month}`;
+}
+
+function isWeekend(value) {
+  const day = new Date(`${value}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
 }
 
 function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, canEdit, onEditSupply, onEditStep }) {
@@ -52,7 +73,7 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
       <table className="calendar-table">
         <colgroup>
           <col className="calendar-col-title" /><col className="calendar-col-product" /><col className="calendar-col-quantity" />
-          <col className="calendar-col-country" /><col className="calendar-col-transport" /><col className="calendar-col-status" />
+          <col className="calendar-col-country" /><col className="calendar-col-status" />
           <col span={dates.length} className="calendar-col-date" />
         </colgroup>
         <thead>
@@ -61,11 +82,10 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
             <th className="calendar-fixed calendar-left-product" rowSpan="2">Product</th>
             <th className="calendar-fixed calendar-left-quantity" rowSpan="2">Quantity</th>
             <th className="calendar-fixed calendar-left-country" rowSpan="2">Country</th>
-            <th className="calendar-fixed calendar-left-transport" rowSpan="2">Transport</th>
             <th className="calendar-fixed calendar-left-status" rowSpan="2">Status</th>
             <th className="calendar-dates-heading" colSpan={dates.length}>Dates</th>
           </tr>
-          <tr>{dates.map((date) => <th className="calendar-date-heading" key={date}>{displayCalendarDate(date)}</th>)}</tr>
+          <tr>{dates.map((date) => <th className={`calendar-date-heading${isWeekend(date) ? ' calendar-weekend' : ''}`} key={date}>{displayCalendarDate(date)}</th>)}</tr>
         </thead>
         <tbody>
           {supplies.map((supply) => <tr key={supply._id}>
@@ -73,14 +93,31 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
             <td className={`calendar-fixed calendar-left-product ${canEdit ? 'calendar-clickable' : ''}`} title={supply.product} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.product}</td>
             <td className={`calendar-fixed calendar-left-quantity ${canEdit ? 'calendar-clickable' : ''}`} title={String(supply.quantity)} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.quantity}</td>
             <td className={`calendar-fixed calendar-left-country ${canEdit ? 'calendar-clickable' : ''}`} title={supply.country} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.country || '—'}</td>
-            <td className={`calendar-fixed calendar-left-transport ${canEdit ? 'calendar-clickable' : ''}`} title={supply.transport} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.transport || '—'}</td>
             <td className={`calendar-fixed calendar-left-status ${canEdit ? 'calendar-clickable' : ''}`} onClick={canEdit ? () => onEditSupply(supply) : undefined}><span className={`calendar-supply-status calendar-supply-${(supply.status || 'draft').replace(/\s+/g, '-')}`}>{supplyStatusNames[supply.status] || supply.status}</span></td>
             {dates.map((date) => {
               const steps = (supply.steps || []).filter((step) => calendarDateKey(step.date) === date);
-              return <td className="calendar-date-cell" key={`${supply._id}-${date}`}>
+              return <td className={`calendar-date-cell${isWeekend(date) ? ' calendar-weekend' : ''}`} key={`${supply._id}-${date}`}>
                 {steps.length > 0 && <div className="calendar-step-group" style={{ '--event-count': steps.length }}>
-                  {steps.map((step, index) => <article className={`calendar-step calendar-step-${step.status} ${canEdit ? 'calendar-step-clickable' : ''}`} key={step._id || `${date}-${index}`} onClick={canEdit ? () => onEditStep(supply, step) : undefined}>
-                    <b>{step.title}</b><span>{stepStatusNames[step.status] || step.status}</span>{step.comment && <small>{step.comment}</small>}
+                  {steps.map((step, index) => <article
+                    className={`calendar-step ${canEdit ? 'calendar-step-clickable' : ''}`}
+                    style={{ backgroundColor: step.color || STEP_COLORS[0] }}
+                    key={step._id || `${date}-${index}`}
+                    role={canEdit ? 'button' : undefined}
+                    tabIndex={0}
+                    aria-label={`${step.title}, ${stepStatusNames[step.status] || step.status}${step.comment ? `, ${step.comment}` : ''}`}
+                    onClick={canEdit ? () => onEditStep(supply, step) : undefined}
+                    onKeyDown={canEdit ? (event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        onEditStep(supply, step);
+                      }
+                    } : undefined}
+                  >
+                    <span className="calendar-step-tooltip" aria-hidden="true">
+                      <b>{step.title}</b>
+                      <span className="calendar-step-tooltip-status">{stepStatusNames[step.status] || step.status}</span>
+                      {step.comment && <span className="calendar-step-tooltip-comment">{step.comment}</span>}
+                    </span>
                   </article>)}
                 </div>}
               </td>;
@@ -228,7 +265,7 @@ function ChangePasswordPage() {
 }
 
 function emptyTemplateForm() {
-  return { title: '', product: '', country: '', transport: '', steps: [{ title: '', duration: 0 }] };
+  return { title: '', product: '', country: '', steps: [{ title: '', comment: '', duration: 0, color: STEP_COLORS[0] }] };
 }
 
 function TemplatesView({ templates, loading, onCreate, onUpdate, onDelete, onApply }) {
@@ -264,8 +301,7 @@ function TemplatesView({ templates, loading, onCreate, onUpdate, onDelete, onApp
       title: template.title,
       product: template.product,
       country: template.country || '',
-      transport: template.transport || '',
-      steps: template.steps.map((step) => ({ title: step.title, duration: step.duration }))
+      steps: template.steps.map((step) => ({ title: step.title, comment: step.comment || '', duration: step.duration, color: step.color || STEP_COLORS[0] }))
     });
     setEditingId(template._id);
     setApplyingId(null);
@@ -293,17 +329,18 @@ function TemplatesView({ templates, loading, onCreate, onUpdate, onDelete, onApp
         <label>Title<input required value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} /></label>
         <label>Product<input required value={form.product} onChange={(event) => setForm({ ...form, product: event.target.value })} /></label>
         <label>Country<input value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} /></label>
-        <label>Transport<input value={form.transport} onChange={(event) => setForm({ ...form, transport: event.target.value })} /></label>
       </div>
       <div className="template-steps-editor">
         <div className="template-steps-heading"><h3>Steps</h3><span>Each step starts as Planned</span></div>
         {form.steps.map((step, index) => <div className="template-step-row" key={index}>
           <label>Title<input required value={step.title} onChange={(event) => updateStep(index, 'title', event.target.value)} /></label>
+          <label>Comment<input value={step.comment || ''} onChange={(event) => updateStep(index, 'comment', event.target.value)} /></label>
           <span className="template-step-status">Planned</span>
           <label>Duration, days from previous step<input type="number" min="0" step="1" required value={step.duration} onChange={(event) => updateStep(index, 'duration', event.target.value === '' ? '' : Number(event.target.value))} /></label>
+          <label className="step-color-field">Color<StepColorPalette value={step.color || STEP_COLORS[0]} onChange={(color) => updateStep(index, 'color', color)} /></label>
           <button type="button" className="text-button danger-text" disabled={form.steps.length === 1} onClick={() => setForm({ ...form, steps: form.steps.filter((_, stepIndex) => stepIndex !== index) })}>Remove</button>
         </div>)}
-        <button type="button" className="text-button" onClick={() => setForm({ ...form, steps: [...form.steps, { title: '', duration: 0 }] })}>+ Add step</button>
+        <button type="button" className="text-button" onClick={() => setForm({ ...form, steps: [...form.steps, { title: '', comment: '', duration: 0, color: STEP_COLORS[0] }] })}>+ Add step</button>
       </div>
       <div className="form-actions"><button className="button button-primary" disabled={busy}>{busy ? 'Saving…' : editingId ? 'Save changes' : 'Create template'}</button>{editingId && <button type="button" className="button button-quiet" onClick={cancelEdit}>Cancel</button>}</div>
     </form>
@@ -312,8 +349,8 @@ function TemplatesView({ templates, loading, onCreate, onUpdate, onDelete, onApp
       <div className="panel-heading"><div><h2>Saved templates</h2><p>Choose a template to create a supply with its steps.</p></div><span className="count-badge">{templates.length} templates</span></div>
       {loading ? <div className="empty-state">Loading templates…</div> : !templates.length ? <div className="empty-state">No templates yet.</div> : <div className="template-list">
         {templates.map((template) => <article className="template-card" key={template._id}>
-          <div className="template-card-heading"><div><span className="eyebrow">{template.product}</span><h3>{template.title}</h3><p>{[template.country, template.transport].filter(Boolean).join(' · ') || 'Country and transport not specified'}</p></div><div className="template-fixed-values"><span className="status status-neutral">Draft</span><small>Quantity: 0</small></div></div>
-          <div className="template-step-list">{template.steps.map((step, index) => <div className="template-step-summary" key={step._id || index}><b>{index + 1}. {step.title}</b><span>Planned</span><small>{index === 0 ? 'First step — selected date' : `+${step.duration} days from the previous step`}</small></div>)}</div>
+          <div className="template-card-heading"><div><span className="eyebrow">{template.product}</span><h3>{template.title}</h3><p>{template.country || 'Country not specified'}</p></div><div className="template-fixed-values"><span className="status status-neutral">Draft</span><small>Quantity: 0</small></div></div>
+          <div className="template-step-list">{template.steps.map((step, index) => <div className="template-step-summary" key={step._id || index}><b>{index + 1}. {step.title}</b><span>Planned</span>{step.comment && <small className="template-step-comment">{step.comment}</small>}<small>{index === 0 ? 'First step — selected date' : `+${step.duration} days from the previous step`}</small></div>)}</div>
           {applyingId === template._id ? <form className="template-apply-form" onSubmit={(event) => { event.preventDefault(); apply(template._id); }}><label>First step date<input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label><button className="button button-primary">Create supply</button><button type="button" className="button button-quiet" onClick={() => { setApplyingId(null); setStartDate(''); }}>Cancel</button></form> : <div className="template-card-actions"><button className="button button-primary" onClick={() => { setForm(emptyTemplateForm()); setEditingId(null); setApplyingId(template._id); }}>Apply</button><button className="text-button" onClick={() => editTemplate(template)}>Edit</button><button className="text-button danger-text" onClick={() => onDelete(template)}>Delete</button></div>}
         </article>)}
       </div>}
@@ -336,7 +373,7 @@ function DashboardPage() {
   const [calendarStartDate, setCalendarStartDate] = useState(() => formatDateInput(new Date()));
   const [calendarEndDate, setCalendarEndDate] = useState(() => {
     const date = new Date();
-    date.setDate(date.getDate() + 6);
+    date.setDate(date.getDate() + 29);
     return formatDateInput(date);
   });
   const [notice, setNotice] = useState({});
@@ -400,6 +437,7 @@ function DashboardPage() {
       title: step.title || '',
       comment: step.comment || '',
       status: step.status || 'planned',
+      color: step.color || STEP_COLORS[0],
       duration: step.duration || 0
     });
   }
@@ -409,7 +447,6 @@ function DashboardPage() {
       title: supply.title || '',
       product: supply.product || '',
       country: supply.country || '',
-      transport: supply.transport || '',
       status: supply.status || 'draft',
       quantity: supply.quantity || 0
     });
@@ -471,15 +508,14 @@ function DashboardPage() {
           <label>Title<input required value={supplyForm.title} onChange={(event) => setSupplyForm({ ...supplyForm, title: event.target.value })} /></label>
           <label>Product<input required value={supplyForm.product} onChange={(event) => setSupplyForm({ ...supplyForm, product: event.target.value })} /></label>
           <label>Country<input value={supplyForm.country} onChange={(event) => setSupplyForm({ ...supplyForm, country: event.target.value })} /></label>
-          <label>Transport<input value={supplyForm.transport} onChange={(event) => setSupplyForm({ ...supplyForm, transport: event.target.value })} /></label>
           <label>Status<select value={supplyForm.status} onChange={(event) => setSupplyForm({ ...supplyForm, status: event.target.value })}><option value="draft">Draft</option><option value="in progress">In progress</option><option value="closed">Closed</option></select></label>
           <label>Quantity<input type="number" min="0" step="1" required value={supplyForm.quantity} onChange={(event) => setSupplyForm({ ...supplyForm, quantity: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
         </div>
         <div className="form-actions"><button className="button button-primary">{editing ? 'Save changes' : '+ Add supply'}</button>{editing && <button type="button" className="button button-quiet" onClick={() => { setEditing(null); setSupplyForm(emptySupplyForm()); }}>Cancel</button>}</div>
       </form>}
       <section className="panel"><div className="panel-heading"><div><h2>Supplies</h2><p>Current calendar entries.</p></div><span className="count-badge">{supplies.length} items</span></div>
-        {loading ? <div className="empty-state">Loading data…</div> : <div className="table-wrap"><table><thead><tr><th>TITLE</th><th>PRODUCT</th><th>COUNTRY</th><th>TRANSPORT</th><th>QUANTITY</th><th>STATUS</th><th>STEPS</th><th>ACTIONS</th></tr></thead><tbody>{supplies.map((supply) => <tr key={supply._id} className={selected?._id === supply._id ? 'selected-row' : ''}>
-          <td><b>{supply.title}</b></td><td>{supply.product}</td><td>{supply.country || '—'}</td><td>{supply.transport || '—'}</td><td>{supply.quantity}</td>
+        {loading ? <div className="empty-state">Loading data…</div> : <div className="table-wrap"><table><thead><tr><th>TITLE</th><th>PRODUCT</th><th>COUNTRY</th><th>QUANTITY</th><th>STATUS</th><th>STEPS</th><th>ACTIONS</th></tr></thead><tbody>{supplies.map((supply) => <tr key={supply._id} className={selected?._id === supply._id ? 'selected-row' : ''}>
+          <td><b>{supply.title}</b></td><td>{supply.product}</td><td>{supply.country || '—'}</td><td>{supply.quantity}</td>
           <td><span className="status status-neutral">{supplyStatusNames[supply.status] || supply.status}</span></td><td>{supply.steps?.length || 0}</td>
           <td><div className="row-actions"><button className="text-button" onClick={() => setSelected(selected?._id === supply._id ? null : supply)}>{selected?._id === supply._id ? 'Hide' : 'View'}</button>{canEdit && <button className="text-button" onClick={() => startEditingSupply(supply)}>Edit</button>}{canEdit && <button className="text-button danger-text" onClick={() => deleteSupply(supply._id)}>Delete</button>}</div></td>
         </tr>)}</tbody></table>{!supplies.length && <div className="empty-state">No supplies yet. Add your first entry above.</div>}</div>}
@@ -491,6 +527,7 @@ function DashboardPage() {
           <label>Comment<input value={stepForm.comment} onChange={(event) => setStepForm({ ...stepForm, comment: event.target.value })} /></label>
           <label>Status<select value={stepForm.status} onChange={(event) => setStepForm({ ...stepForm, status: event.target.value })}><option value="planned">Planned</option><option value="confirmed">Confirmed</option><option value="finished">Finished</option></select></label>
           <label>Duration<input type="number" min="0" step="1" required value={stepForm.duration} onChange={(event) => setStepForm({ ...stepForm, duration: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
+          <label className="step-color-field">Color<StepColorPalette value={stepForm.color} onChange={(color) => setStepForm({ ...stepForm, color })} /></label>
           <div className="form-actions step-actions"><button className="button button-primary">{editingStep ? 'Save step' : 'Add step'}</button>{editingStep && <button type="button" className="button button-quiet" onClick={() => { setEditingStep(null); setStepForm(emptyStepForm()); }}>Cancel</button>}</div>
         </form>}
         <div className="steps-list">{selected.steps?.map((step, index) => <article className="step-card" key={step._id || `${step.date}-${index}`}><span className="step-dot" /><div className="step-card-main"><b>{step.title}</b><span>{step.comment || 'No comment'}</span></div><div className="step-card-meta"><span className="status status-neutral">{stepStatusNames[step.status] || step.status}</span><time>{new Date(step.date).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</time><small>Duration: {step.duration}</small></div>{canEdit && step._id && <div className="step-actions-row"><button className="text-button" onClick={() => startEditingStep(step)}>Edit</button><button className="text-button danger-text" onClick={() => deleteStep(selected._id, step)}>Delete</button></div>}</article>)}</div>

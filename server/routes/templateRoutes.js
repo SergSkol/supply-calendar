@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const Supply = require('../models/supply');
 const SupplyTemplate = require('../models/supplyTemplate');
 const { verifyToken, checkRole } = require('../middleware/authMiddleware');
+const { STEP_COLORS, DEFAULT_STEP_COLOR } = require('../constants/stepColors');
 
 const templateManagers = [checkRole(['admin', 'manager'])];
 const supplyReaders = [checkRole(['admin', 'manager', 'viewer'])];
@@ -20,11 +21,11 @@ module.exports = function (app) {
   });
 
   app.post('/api/templates', verifyToken, ...templateManagers, async (req, res) => {
-    const { title, product, country = '', transport = '', steps } = req.body;
+    const { title, product, country = '', steps } = req.body;
     if (typeof title !== 'string' || !title.trim()) return res.status(400).json({ error: 'Template title is required.' });
     if (typeof product !== 'string' || !product.trim()) return res.status(400).json({ error: 'Product is required.' });
-    if (typeof country !== 'string' || typeof transport !== 'string') {
-      return res.status(400).json({ error: 'Country and transport must be text.' });
+    if (typeof country !== 'string') {
+      return res.status(400).json({ error: 'Country must be text.' });
     }
     if (!Array.isArray(steps) || steps.length === 0) {
       return res.status(400).json({ error: 'Add at least one template step.' });
@@ -36,12 +37,16 @@ module.exports = function (app) {
         return res.status(400).json({ error: 'Every step must be an object.' });
       }
       const stepTitle = typeof step.title === 'string' ? step.title.trim() : '';
+      const comment = step.comment === undefined ? '' : step.comment;
       const duration = Number(step.duration);
+      const color = step.color || DEFAULT_STEP_COLOR;
       if (!stepTitle) return res.status(400).json({ error: 'Every step needs a title.' });
+      if (typeof comment !== 'string') return res.status(400).json({ error: 'Step comment must be text.' });
+      if (!STEP_COLORS.includes(color)) return res.status(400).json({ error: 'Step color is invalid.' });
       if (!Number.isInteger(duration) || duration < 0) {
         return res.status(400).json({ error: 'Step duration must be a non-negative integer.' });
       }
-      normalizedSteps.push({ title: stepTitle, status: 'planned', duration });
+      normalizedSteps.push({ title: stepTitle, comment: comment.trim(), status: 'planned', color, duration });
     }
 
     try {
@@ -49,7 +54,6 @@ module.exports = function (app) {
         title: title.trim(),
         product: product.trim(),
         country: country.trim(),
-        transport: transport.trim(),
         status: 'draft',
         quantity: 0,
         steps: normalizedSteps
@@ -64,11 +68,11 @@ module.exports = function (app) {
 
   app.patch('/api/templates/:id', verifyToken, ...templateManagers, async (req, res) => {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Template id is invalid.' });
-    const { title, product, country = '', transport = '', steps } = req.body;
+    const { title, product, country = '', steps } = req.body;
     if (typeof title !== 'string' || !title.trim()) return res.status(400).json({ error: 'Template title is required.' });
     if (typeof product !== 'string' || !product.trim()) return res.status(400).json({ error: 'Product is required.' });
-    if (typeof country !== 'string' || typeof transport !== 'string') {
-      return res.status(400).json({ error: 'Country and transport must be text.' });
+    if (typeof country !== 'string') {
+      return res.status(400).json({ error: 'Country must be text.' });
     }
     if (!Array.isArray(steps) || steps.length === 0) {
       return res.status(400).json({ error: 'Add at least one template step.' });
@@ -80,12 +84,16 @@ module.exports = function (app) {
         return res.status(400).json({ error: 'Every step must be an object.' });
       }
       const stepTitle = typeof step.title === 'string' ? step.title.trim() : '';
+      const comment = step.comment === undefined ? '' : step.comment;
       const duration = Number(step.duration);
+      const color = step.color || DEFAULT_STEP_COLOR;
       if (!stepTitle) return res.status(400).json({ error: 'Every step needs a title.' });
+      if (typeof comment !== 'string') return res.status(400).json({ error: 'Step comment must be text.' });
+      if (!STEP_COLORS.includes(color)) return res.status(400).json({ error: 'Step color is invalid.' });
       if (!Number.isInteger(duration) || duration < 0) {
         return res.status(400).json({ error: 'Step duration must be a non-negative integer.' });
       }
-      normalizedSteps.push({ title: stepTitle, status: 'planned', duration });
+      normalizedSteps.push({ title: stepTitle, comment: comment.trim(), status: 'planned', color, duration });
     }
 
     try {
@@ -93,7 +101,6 @@ module.exports = function (app) {
         title: title.trim(),
         product: product.trim(),
         country: country.trim(),
-        transport: transport.trim(),
         status: 'draft',
         quantity: 0,
         steps: normalizedSteps
@@ -140,8 +147,9 @@ module.exports = function (app) {
         return {
           title: step.title,
           status: 'planned',
+          color: step.color || DEFAULT_STEP_COLOR,
           duration: step.duration,
-          comment: '',
+          comment: step.comment || '',
           date
         };
       });
@@ -150,7 +158,6 @@ module.exports = function (app) {
         title: template.title,
         product: template.product,
         country: template.country,
-        transport: template.transport,
         status: 'draft',
         quantity: 0,
         steps
