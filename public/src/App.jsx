@@ -3,13 +3,17 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { apiRequest, AuthProvider, useAuth } from './AuthContext.jsx';
 
 const roleNames = { none: 'Очікує доступу', admin: 'Адмін', manager: 'Менеджер', viewer: 'Перегляд' };
+const supplyStatusNames = { draft: 'Чернетка', 'in progress': 'У процесі', closed: 'Закрито' };
+const stepStatusNames = { planned: 'Заплановано', confirmed: 'Підтверджено', finished: 'Завершено' };
+const emptySupplyForm = () => ({ title: '', product: '', country: '', transport: '', status: 'draft', quantity: 0 });
+const emptyStepForm = () => ({ date: '', title: '', comment: '', status: 'planned', duration: 0 });
 
 function Shell({ children }) {
   const { user, logout } = useAuth();
   return <div className="app-shell">
     <header className="topbar">
       <Link className="brand" to={user ? '/dashboard' : '/login'}><span className="brand-mark">S</span> Supply Calendar</Link>
-      <nav>{user ? <><span className="role-pill">{roleNames[user.role] || user.role}</span><button className="button button-quiet" onClick={logout}>Вийти</button></> : <><Link to="/login">Увійти</Link><Link className="button button-small" to="/register">Створити акаунт</Link></>}</nav>
+      <nav>{user ? <><Link to="/account/password">Змінити пароль</Link><span className="role-pill">{roleNames[user.role] || user.role}</span><button className="button button-quiet" onClick={logout}>Вийти</button></> : <><Link to="/login">Увійти</Link><Link className="button button-small" to="/register">Створити акаунт</Link></>}</nav>
     </header>
     <main className="main-content">{children}</main>
     <footer>Supply Calendar <span>Плануйте постачання разом</span></footer>
@@ -99,14 +103,54 @@ function AccessPendingPage() {
   </AuthCard>;
 }
 
+function ChangePasswordPage() {
+  const { token } = useAuth();
+  const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [message, setMessage] = useState({});
+  const [busy, setBusy] = useState(false);
+  const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
+
+  async function submit(event) {
+    event.preventDefault();
+    setMessage({});
+    if (form.newPassword !== form.confirmPassword) {
+      return setMessage({ error: 'Нові паролі не збігаються.' });
+    }
+    setBusy(true);
+    try {
+      const result = await apiRequest('/api/auth/change-password', {
+        method: 'PATCH',
+        body: JSON.stringify({ currentPassword: form.currentPassword, newPassword: form.newPassword })
+      }, token);
+      setForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setMessage({ success: result.message });
+    } catch (error) {
+      setMessage({ error: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <AuthCard eyebrow="БЕЗПЕКА АКАУНТА" title="Змінити пароль" description="Підтвердьте поточний пароль і задайте новий.">
+    <form className="form-stack" onSubmit={submit}>
+      <FormMessage {...message} />
+      <label>Поточний пароль<input type="password" name="currentPassword" autoComplete="current-password" required value={form.currentPassword} onChange={update} /></label>
+      <label>Новий пароль<input type="password" name="newPassword" autoComplete="new-password" minLength="8" required value={form.newPassword} onChange={update} /></label>
+      <label>Повторіть новий пароль<input type="password" name="confirmPassword" autoComplete="new-password" minLength="8" required value={form.confirmPassword} onChange={update} /></label>
+      <button className="button button-primary button-wide" disabled={busy}>{busy ? 'Зберігаємо…' : 'Змінити пароль'}</button>
+    </form>
+  </AuthCard>;
+}
+
 function DashboardPage() {
   const { token, user } = useAuth();
   const [supplies, setSupplies] = useState([]);
   const [users, setUsers] = useState([]);
   const [selected, setSelected] = useState(null);
-  const [title, setTitle] = useState('');
-  const [step, setStep] = useState('');
+  const [supplyForm, setSupplyForm] = useState(emptySupplyForm);
+  const [stepForm, setStepForm] = useState(emptyStepForm);
   const [editing, setEditing] = useState(null);
+  const [editingStep, setEditingStep] = useState(null);
   const [tab, setTab] = useState('supplies');
   const [notice, setNotice] = useState({});
   const [loading, setLoading] = useState(true);
@@ -130,17 +174,51 @@ function DashboardPage() {
     catch (error) { setNotice({ error: error.message }); }
   }
 
-  function addSupply(event) {
+  function saveSupply(event) {
     event.preventDefault();
-    action(() => apiRequest('/api/supply', { method: 'POST', body: JSON.stringify({ title }) }, token).then(() => setTitle('')), 'Поставку додано.');
-  }
-  function saveTitle(event, id) {
-    event.preventDefault();
-    action(() => apiRequest(`/api/supply/${id}`, { method: 'PATCH', body: JSON.stringify({ title: editing.title }) }, token).then(() => setEditing(null)), 'Зміни збережено.');
+    const isEditing = Boolean(editing);
+    const url = isEditing ? `/api/supply/${editing}` : '/api/supply';
+    action(() => apiRequest(url, { method: isEditing ? 'PATCH' : 'POST', body: JSON.stringify(supplyForm) }, token)
+      .then(() => { setSupplyForm(emptySupplyForm()); setEditing(null); }), isEditing ? 'Зміни збережено.' : 'Поставку додано.');
   }
   function addStep(event, id) {
     event.preventDefault();
-    action(() => apiRequest(`/api/supply/${id}`, { method: 'POST', body: JSON.stringify({ step }) }, token).then(() => setStep('')), 'Етап додано.');
+    const isEditing = Boolean(editingStep);
+    const url = isEditing ? `/api/supply/${id}/steps/${editingStep}` : `/api/supply/${id}`;
+    const body = isEditing ? stepForm : { step: stepForm };
+    action(() => apiRequest(url, { method: isEditing ? 'PATCH' : 'POST', body: JSON.stringify(body) }, token)
+      .then(() => { setStepForm(emptyStepForm()); setEditingStep(null); }), isEditing ? 'Етап оновлено.' : 'Етап додано.');
+  }
+  function deleteStep(supplyId, step) {
+    if (!window.confirm(`Видалити етап «${step.title}»? Цю дію не можна скасувати.`)) return;
+    action(() => apiRequest(`/api/supply/${supplyId}/steps/${step._id}`, { method: 'DELETE' }, token)
+      .then(() => {
+        if (editingStep === step._id) {
+          setEditingStep(null);
+          setStepForm(emptyStepForm());
+        }
+      }), 'Етап видалено.');
+  }
+  function startEditingStep(step) {
+    setEditingStep(step._id);
+    setStepForm({
+      date: new Date(step.date).toISOString().slice(0, 10),
+      title: step.title || '',
+      comment: step.comment || '',
+      status: step.status || 'planned',
+      duration: step.duration || 0
+    });
+  }
+  function startEditingSupply(supply) {
+    setEditing(supply._id);
+    setSupplyForm({
+      title: supply.title || '',
+      product: supply.product || '',
+      country: supply.country || '',
+      transport: supply.transport || '',
+      status: supply.status || 'draft',
+      quantity: supply.quantity || 0
+    });
   }
   function deleteSupply(id) {
     if (!window.confirm('Видалити цю поставку?')) return;
@@ -149,21 +227,47 @@ function DashboardPage() {
   function changeRole(id, role) {
     action(() => apiRequest(`/api/admin/users/${id}/role`, { method: 'PATCH', body: JSON.stringify({ role }) }, token), 'Роль користувача змінено.');
   }
+  function deleteUser(member) {
+    if (!window.confirm(`Видалити акаунт ${member.email}? Цю дію не можна скасувати.`)) return;
+    action(() => apiRequest(`/api/admin/users/${member._id}`, { method: 'DELETE' }, token), 'Акаунт видалено.');
+  }
 
   return <section className="dashboard">
     <div className="dashboard-heading"><div><span className="eyebrow">РОБОЧИЙ ПРОСТІР</span><h1>Панель постачання</h1><p>Керуйте поставками та відстежуйте кожен етап.</p></div><div className="user-chip"><span className="avatar">{user.role === 'admin' ? 'A' : user.role === 'manager' ? 'M' : 'V'}</span><span><b>{roleNames[user.role] || user.role}</b><small>{user.id}</small></span></div></div>
     {user.role === 'admin' && <div className="tabs"><button className={tab === 'supplies' ? 'active' : ''} onClick={() => setTab('supplies')}>Поставки</button><button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Керування користувачами</button></div>}
     <FormMessage {...notice} />
-    {tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Команда</h2><p>Перегляд учасників і керування ролями.</p></div><span className="count-badge">{users.length} учасників</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>РОЛЬ</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">Ви</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Роль для ${member.email}`}><option value="none">Без доступу</option><option value="viewer">Перегляд</option><option value="manager">Менеджер</option><option value="admin">Адмін</option></select></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">Користувачів поки немає.</div>}</div></section> : <>
-      {canEdit && <form className="create-panel" onSubmit={addSupply}><div><span className="eyebrow">НОВА ПОСТАВКА</span><h2>Додати запис</h2></div><div className="inline-form"><input aria-label="Назва поставки" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Наприклад, Пакування для виробництва" /><button className="button button-primary">+ Додати поставку</button></div></form>}
+    {tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Команда</h2><p>Перегляд учасників і керування ролями.</p></div><span className="count-badge">{users.length} учасників</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>РОЛЬ</th><th>ДІЇ</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">Ви</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Роль для ${member.email}`}><option value="none">Без доступу</option><option value="viewer">Перегляд</option><option value="manager">Менеджер</option><option value="admin">Адмін</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Видалити</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">Користувачів поки немає.</div>}</div></section> : <>
+      {canEdit && <form className="create-panel supply-form-panel" onSubmit={saveSupply}>
+        <div className="panel-heading"><div><span className="eyebrow">{editing ? 'РЕДАГУВАННЯ' : 'НОВА ПОСТАВКА'}</span><h2>{editing ? 'Змінити запис' : 'Додати запис'}</h2></div></div>
+        <div className="supply-fields">
+          <label>Назва<input required value={supplyForm.title} onChange={(event) => setSupplyForm({ ...supplyForm, title: event.target.value })} /></label>
+          <label>Продукт<input required value={supplyForm.product} onChange={(event) => setSupplyForm({ ...supplyForm, product: event.target.value })} /></label>
+          <label>Країна<input value={supplyForm.country} onChange={(event) => setSupplyForm({ ...supplyForm, country: event.target.value })} /></label>
+          <label>Транспорт<input value={supplyForm.transport} onChange={(event) => setSupplyForm({ ...supplyForm, transport: event.target.value })} /></label>
+          <label>Статус<select value={supplyForm.status} onChange={(event) => setSupplyForm({ ...supplyForm, status: event.target.value })}><option value="draft">Чернетка</option><option value="in progress">У процесі</option><option value="closed">Закрито</option></select></label>
+          <label>Кількість<input type="number" min="0" step="1" required value={supplyForm.quantity} onChange={(event) => setSupplyForm({ ...supplyForm, quantity: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
+        </div>
+        <div className="form-actions"><button className="button button-primary">{editing ? 'Зберегти зміни' : '+ Додати поставку'}</button>{editing && <button type="button" className="button button-quiet" onClick={() => { setEditing(null); setSupplyForm(emptySupplyForm()); }}>Скасувати</button>}</div>
+      </form>}
       <section className="panel"><div className="panel-heading"><div><h2>Поставки</h2><p>Список поточних записів календаря.</p></div><span className="count-badge">{supplies.length} записів</span></div>
-        {loading ? <div className="empty-state">Завантажуємо дані…</div> : <div className="table-wrap"><table><thead><tr><th>НАЗВА</th><th>СТАТУС</th><th>ЕТАПИ</th><th>ДІЇ</th></tr></thead><tbody>{supplies.map((supply) => <tr key={supply._id} className={selected?._id === supply._id ? 'selected-row' : ''}>
-          <td>{editing?._id === supply._id ? <form className="edit-title" onSubmit={(event) => saveTitle(event, supply._id)}><input autoFocus required value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })} /><button className="text-button">Зберегти</button><button type="button" className="text-button muted-text" onClick={() => setEditing(null)}>Скасувати</button></form> : <b>{supply.title}</b>}</td>
-          <td><span className="status status-neutral">{supply.status || 'У процесі'}</span></td><td>{supply.steps?.length || 0}</td>
-          <td><div className="row-actions"><button className="text-button" onClick={() => setSelected(selected?._id === supply._id ? null : supply)}>{selected?._id === supply._id ? 'Сховати' : 'Переглянути'}</button>{canEdit && <button className="text-button" onClick={() => { setSelected(supply); setEditing({ _id: supply._id, title: supply.title }); }}>Редагувати</button>}{canEdit && <button className="text-button danger-text" onClick={() => deleteSupply(supply._id)}>Видалити</button>}</div></td>
+        {loading ? <div className="empty-state">Завантажуємо дані…</div> : <div className="table-wrap"><table><thead><tr><th>НАЗВА</th><th>ПРОДУКТ</th><th>КРАЇНА</th><th>ТРАНСПОРТ</th><th>КІЛЬКІСТЬ</th><th>СТАТУС</th><th>ЕТАПИ</th><th>ДІЇ</th></tr></thead><tbody>{supplies.map((supply) => <tr key={supply._id} className={selected?._id === supply._id ? 'selected-row' : ''}>
+          <td><b>{supply.title}</b></td><td>{supply.product}</td><td>{supply.country || '—'}</td><td>{supply.transport || '—'}</td><td>{supply.quantity}</td>
+          <td><span className="status status-neutral">{supplyStatusNames[supply.status] || supply.status}</span></td><td>{supply.steps?.length || 0}</td>
+          <td><div className="row-actions"><button className="text-button" onClick={() => setSelected(selected?._id === supply._id ? null : supply)}>{selected?._id === supply._id ? 'Сховати' : 'Переглянути'}</button>{canEdit && <button className="text-button" onClick={() => startEditingSupply(supply)}>Редагувати</button>}{canEdit && <button className="text-button danger-text" onClick={() => deleteSupply(supply._id)}>Видалити</button>}</div></td>
         </tr>)}</tbody></table>{!supplies.length && <div className="empty-state">Поки що немає поставок. Додайте перший запис вище.</div>}</div>}
       </section>
-      {selected && <section className="panel detail-panel"><div className="panel-heading"><div><span className="eyebrow">КАЛЕНДАР ЕТАПІВ</span><h2>{selected.title}</h2></div></div>{canEdit && <form className="inline-form step-form" onSubmit={(event) => addStep(event, selected._id)}><label>Додати дату етапу<input type="date" required value={step} onChange={(event) => setStep(event.target.value)} /></label><button className="button button-primary">Додати етап</button></form>}<ol className="steps-list">{selected.steps?.map((date, index) => <li key={`${date}-${index}`}><span className="step-dot" /><span>Етап {index + 1}</span><time>{new Date(date).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })}</time></li>)}</ol>{!selected.steps?.length && <p className="muted">Етапи ще не заплановані.</p>}</section>}
+      {selected && <section className="panel detail-panel"><div className="panel-heading"><div><span className="eyebrow">ДЕТАЛІ ПОСТАВКИ</span><h2>{selected.title}</h2><p>{selected.product}</p></div></div>
+        {canEdit && <form className="step-editor" onSubmit={(event) => addStep(event, selected._id)}>
+          <label>Назва етапу<input required value={stepForm.title} onChange={(event) => setStepForm({ ...stepForm, title: event.target.value })} /></label>
+          <label>Дата<input type="date" required value={stepForm.date} onChange={(event) => setStepForm({ ...stepForm, date: event.target.value })} /></label>
+          <label>Коментар<input value={stepForm.comment} onChange={(event) => setStepForm({ ...stepForm, comment: event.target.value })} /></label>
+          <label>Статус<select value={stepForm.status} onChange={(event) => setStepForm({ ...stepForm, status: event.target.value })}><option value="planned">Заплановано</option><option value="confirmed">Підтверджено</option><option value="finished">Завершено</option></select></label>
+          <label>Тривалість<input type="number" min="0" step="1" required value={stepForm.duration} onChange={(event) => setStepForm({ ...stepForm, duration: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
+          <div className="form-actions step-actions"><button className="button button-primary">{editingStep ? 'Зберегти етап' : 'Додати етап'}</button>{editingStep && <button type="button" className="button button-quiet" onClick={() => { setEditingStep(null); setStepForm(emptyStepForm()); }}>Скасувати</button>}</div>
+        </form>}
+        <div className="steps-list">{selected.steps?.map((step, index) => <article className="step-card" key={step._id || `${step.date}-${index}`}><span className="step-dot" /><div className="step-card-main"><b>{step.title}</b><span>{step.comment || 'Без коментаря'}</span></div><div className="step-card-meta"><span className="status status-neutral">{stepStatusNames[step.status] || step.status}</span><time>{new Date(step.date).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })}</time><small>Тривалість: {step.duration}</small></div>{canEdit && step._id && <div className="step-actions-row"><button className="text-button" onClick={() => startEditingStep(step)}>Редагувати</button><button className="text-button danger-text" onClick={() => deleteStep(selected._id, step)}>Видалити</button></div>}</article>)}</div>
+        {!selected.steps?.length && <p className="muted detail-empty">Етапи ще не заплановані.</p>}
+      </section>}
     </>}
   </section>;
 }
@@ -177,6 +281,7 @@ function AppRoutes() {
     <Route path="/register" element={<RegisterPage />} />
     <Route path="/login" element={<LoginPage />} />
     <Route path="/access-pending" element={<ProtectedRoute allowedRoles={['none']}><AccessPendingPage /></ProtectedRoute>} />
+    <Route path="/account/password" element={<ProtectedRoute><ChangePasswordPage /></ProtectedRoute>} />
     <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'viewer']}><DashboardPage /></ProtectedRoute>} />
     <Route path="*" element={<NotFoundPage />} />
   </Routes></Shell></BrowserRouter>;
