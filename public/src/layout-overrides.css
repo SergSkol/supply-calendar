@@ -1,0 +1,65 @@
+.main-content {
+  width: calc(100% - 32px);
+  max-width: none;
+}
+
+.calendar-table {
+  --supply-title-width: 4.5vw;
+  --supply-product-width: 4.5vw;
+  --supply-quantity-width: 3vw;
+  --supply-country-width: 4vw;
+  --supply-status-width: 4vw;
+}
+
+.calendar-col-title { width: var(--supply-title-width); }
+.calendar-col-product { width: var(--supply-product-width); }
+.calendar-col-quantity { width: var(--supply-quantity-width); }
+.calendar-col-country { width: var(--supply-country-width); }
+.calendar-col-status { width: var(--supply-status-width); }
+.calendar-table .calendar-left-title { left: 0; }
+.calendar-table .calendar-left-product { left: var(--supply-title-width); }
+.calendar-table .calendar-left-quantity { left: calc(var(--supply-title-width) + var(--supply-product-width)); }
+.calendar-table .calendar-left-country { left: calc(var(--supply-title-width) + var(--supply-product-width) + var(--supply-quantity-width)); }
+.calendar-table .calendar-left-status { left: calc(var(--supply-title-width) + var(--supply-product-width) + var(--supply-quantity-width) + var(--supply-country-width)); }
+
+.calendar-col-date {
+  width: 29px;
+}
+
+.calendar-table tbody td {
+  height: 24px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.calendar-table .calendar-date-cell {
+  min-width: 29px;
+  padding: 1px !important;
+}
+
+.calendar-table thead .calendar-date-heading {
+  padding-right: 1px;
+  padding-left: 1px;
+  font-size: 8px;
+  white-space: nowrap;
+}
+
+.calendar-step-group {
+  min-height: 20px;
+  gap: 2px;
+}
+
+.calendar-step {
+  min-height: 20px;
+}
+
+@media (max-width: 700px) {
+  .main-content {
+    width: calc(100% - 24px);
+  }
+
+  .calendar-table .calendar-date-cell {
+    padding: 1px !important;
+  }
+}
+

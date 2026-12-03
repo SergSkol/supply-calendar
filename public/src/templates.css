@@ -10,7 +10,7 @@
 .template-steps-heading{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}
 .template-steps-heading h3,.template-card-heading h3{margin:0;font:700 14px Manrope,sans-serif;color:var(--ink)}
 .template-steps-heading span{font-size:10px;color:#8a95a8}
-.template-step-row{display:grid;grid-template-columns:minmax(150px,1fr) 95px minmax(180px,.8fr) auto;align-items:end;gap:12px;padding:12px 0;border-top:1px solid #edf0f5}
+.template-step-row{display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1fr) 65px minmax(150px,.8fr) 180px auto;align-items:end;gap:12px;padding:12px 0;border-top:1px solid #edf0f5}
 .template-step-status{padding:0 4px 12px;color:#7e899c;font-size:10px;font-weight:700}
 .template-step-row>.text-button{padding-bottom:12px}
 .template-form>.form-actions{padding:0 24px}
@@ -31,5 +31,5 @@
 .template-card-actions,.template-apply-form{display:flex;align-items:center;gap:12px}
 .template-apply-form{flex-wrap:wrap;padding-top:12px;border-top:1px solid #edf0f5}
 .template-apply-form label{min-width:170px}
-@media(max-width:800px){.template-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.template-list{grid-template-columns:1fr}.template-step-row{grid-template-columns:minmax(130px,1fr) 75px minmax(140px,.8fr) auto}}
-@media(max-width:540px){.template-form>.panel-heading{padding:18px 18px 14px}.template-fields{grid-template-columns:1fr;padding:0 18px 16px}.template-steps-editor{margin:0 18px 16px;padding:12px}.template-step-row{grid-template-columns:1fr 72px;gap:9px}.template-step-row label:nth-of-type(3){grid-column:1}.template-step-row>.text-button{grid-column:2;grid-row:2}.template-form>.form-actions{padding:0 18px}.template-list{padding:0 12px 14px}.template-card{padding:14px}}
+@media(max-width:800px){.template-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.template-list{grid-template-columns:1fr}.template-step-row{grid-template-columns:minmax(110px,1fr) minmax(120px,1fr) 60px minmax(130px,.8fr) 165px auto}}
+@media(max-width:540px){.template-form>.panel-heading{padding:18px 18px 14px}.template-fields{grid-template-columns:1fr;padding:0 18px 16px}.template-steps-editor{margin:0 18px 16px;padding:12px}.template-step-row{grid-template-columns:1fr auto;gap:9px}.template-step-row label:nth-of-type(n+2){grid-column:1/-1}.template-step-row>.template-step-status{grid-column:2;grid-row:1}.template-step-row>.text-button{grid-column:2;grid-row:5}.template-form>.form-actions{padding:0 18px}.template-list{padding:0 12px 14px}.template-card{padding:14px}}
