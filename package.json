@@ -2,9 +2,9 @@
 	"name": "supply-calendar",
 	"version": "1.0.0",
 	"description": "supply calendar",
-	"main": "server.js",
+	"main": "server/server.js",
 	"scripts": {
-		"start": "node server.js",
+		"start": "node server/server.js",
 		"test": "mocha --timeout 5000 --recursive --exit --ui tdd tests/"
 	},
 	"dependencies": {

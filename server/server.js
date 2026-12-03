@@ -2,14 +2,17 @@
 
 const express     = require('express');
 const bodyParser  = require('body-parser');
-require('dotenv').config();
+const path        = require('path');
+
+const projectRoot = path.resolve(__dirname, '..');
+require('dotenv').config({ path: path.join(projectRoot, '.env') });
 
 const apiRoutes         = require('./routes/api.js');
 const mongoose          = require('mongoose');
 
 const app = express();
 
-app.use('/public', express.static(process.cwd() + '/public'));
+app.use('/public', express.static(path.join(projectRoot, 'public')));
 
 // Connect to database
 mongoose
@@ -25,7 +28,7 @@ app.use(bodyParser.urlencoded({ extended: true }));
 //Index page (static HTML)
 app.route('/')
   .get(function (req, res) {
-    res.sendFile(process.cwd() + '/views/index.html');
+    res.sendFile(path.join(projectRoot, 'public', 'index.html'));
   });
 
 //Routing for API 
