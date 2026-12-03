@@ -2,7 +2,6 @@
 
 const express     = require('express');
 const bodyParser  = require('body-parser');
-const cors        = require('cors');
 require('dotenv').config();
 
 const apiRoutes         = require('./routes/api.js');
@@ -11,8 +10,6 @@ const mongoose          = require('mongoose');
 const app = express();
 
 app.use('/public', express.static(process.cwd() + '/public'));
-
-app.use(cors({origin: '*'})); //USED FOR FCC TESTING PURPOSES ONLY!
 
 // Connect to database
 mongoose
