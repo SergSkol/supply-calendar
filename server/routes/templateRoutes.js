@@ -131,15 +131,20 @@ module.exports = function (app) {
       const template = await SupplyTemplate.findById(req.params.id).lean();
       if (!template) return res.status(404).json({ error: 'Template not found.' });
 
-      const steps = template.steps.map((step, index) => ({
-        title: step.title,
-        status: 'planned',
-        duration: step.duration,
-        comment: '',
-        date: index === 0
+      let previousDate = firstDate;
+      const steps = template.steps.map((step, index) => {
+        const date = index === 0
           ? firstDate
-          : new Date(firstDate.getTime() + step.duration * 86400000)
-      }));
+          : new Date(previousDate.getTime() + step.duration * 86400000);
+        previousDate = date;
+        return {
+          title: step.title,
+          status: 'planned',
+          duration: step.duration,
+          comment: '',
+          date
+        };
+      });
 
       const supply = await new Supply({
         title: template.title,
