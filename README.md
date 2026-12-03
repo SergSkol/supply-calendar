@@ -10,7 +10,11 @@ npm start
 
 Open http://localhost:3000
 
-Backend code is in `server/`; frontend files are in `public/`.
+`npm start` builds the React app from `public/` before starting the API server. For frontend development with hot reload, run `npm run dev` in another terminal while the API server is running.
+
+The app includes `/register`, `/login`, `/verify-email/:token`, and the protected `/dashboard`. Accounts start with the `viewer` role. An administrator can manage user roles from the dashboard.
+
+Backend code is in `server/`; frontend source files are in `public/`.
 
 ## Get all supplies:
 

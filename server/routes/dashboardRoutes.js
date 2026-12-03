@@ -1,0 +1,51 @@
+'use strict';
+
+const mongoose = require('mongoose');
+const User = require('../models/user');
+const { verifyToken, checkRole } = require('../middleware/authMiddleware');
+
+module.exports = function (app) {
+  app.get('/api/data/view', verifyToken, checkRole(['admin', 'manager', 'viewer']), (req, res) => {
+    res.json({ message: 'Read access granted.', user: req.user });
+  });
+
+  app.post('/api/data/edit', verifyToken, checkRole(['admin', 'manager']), (req, res) => {
+    res.status(200).json({ message: 'Content edit access granted.', user: req.user, content: req.body });
+  });
+
+  app.get('/api/admin/users', verifyToken, checkRole(['admin']), async (req, res) => {
+    try {
+      const users = await User.find().select('email role isVerified createdAt').lean();
+      return res.json(users);
+    } catch (error) {
+      console.error('Unable to list users:', error);
+      return res.status(500).json({ error: 'Users could not be loaded.' });
+    }
+  });
+
+  app.patch('/api/admin/users/:id/role', verifyToken, checkRole(['admin']), async (req, res) => {
+    const { id } = req.params;
+    const { role } = req.body;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: 'User id is invalid.' });
+    }
+    if (!['admin', 'manager', 'viewer'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be admin, manager, or viewer.' });
+    }
+
+    try {
+      const user = await User.findByIdAndUpdate(
+        id,
+        { $set: { role } },
+        { new: true, runValidators: true, projection: 'email role isVerified createdAt' }
+      ).lean();
+
+      if (!user) return res.status(404).json({ error: 'User not found.' });
+      return res.json(user);
+    } catch (error) {
+      console.error('Unable to update user role:', error);
+      return res.status(500).json({ error: 'User role could not be updated.' });
+    }
+  });
+};

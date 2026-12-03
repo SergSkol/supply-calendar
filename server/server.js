@@ -13,6 +13,7 @@ const mongoose          = require('mongoose');
 const app = express();
 
 app.use('/public', express.static(path.join(projectRoot, 'public')));
+app.use(express.static(path.join(projectRoot, 'dist')));
 
 // Connect to database
 mongoose
@@ -28,11 +29,17 @@ app.use(bodyParser.urlencoded({ extended: true }));
 //Index page (static HTML)
 app.route('/')
   .get(function (req, res) {
-    res.sendFile(path.join(projectRoot, 'public', 'index.html'));
+    res.sendFile(path.join(projectRoot, 'dist', 'index.html'));
   });
 
 //Routing for API 
 apiRoutes(app);  
+
+// Serve the React application for client-side routes.
+app.get('*', function (req, res, next) {
+  if (req.path.startsWith('/api/')) return next();
+  res.sendFile(path.join(projectRoot, 'dist', 'index.html'));
+});
     
 //404 Not Found Middleware
 app.use(function(req, res, next) {
