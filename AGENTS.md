@@ -17,3 +17,4 @@
 - Store secret keys, credentials, and environment-specific configuration in `.env`; never hard-code them or commit real values.
 - `.env` is ignored by Git. Keep `.env.example` limited to descriptive placeholders and safe example values.
 - Load configuration from environment variables and validate required settings where they are used.
+- Authentication uses bcryptjs password hashes, JWT signing, and Nodemailer. Use Ethereal with `MAIL_PROVIDER=ethereal` for test email, or configure SMTP credentials in `.env`.
