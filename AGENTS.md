@@ -18,3 +18,4 @@
 - `.env` is ignored by Git. Keep `.env.example` limited to descriptive placeholders and safe example values.
 - Load configuration from environment variables and validate required settings where they are used.
 - Authentication uses bcryptjs password hashes, JWT signing, and Nodemailer. Use Ethereal with `MAIL_PROVIDER=ethereal` for test email, or configure SMTP credentials in `.env`.
+- Render Free blocks outbound SMTP ports; use the Resend HTTPS email API with `MAIL_PROVIDER=resend`, `RESEND_API_KEY`, and a verified `RESEND_FROM` sender there.
