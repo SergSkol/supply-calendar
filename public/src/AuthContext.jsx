@@ -27,7 +27,7 @@ export function AuthProvider({ children }) {
 
   const login = (newToken) => {
     const nextUser = userFromToken(newToken);
-    if (!nextUser?.id || !nextUser?.role) throw new Error('Сервер повернув некоректний токен.');
+    if (!nextUser?.id || !nextUser?.role) throw new Error('The server returned an invalid token.');
     localStorage.setItem(TOKEN_KEY, newToken);
     localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
     setToken(newToken);
