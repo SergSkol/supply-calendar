@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { apiRequest, AuthProvider, useAuth } from './AuthContext.jsx';
 
-const roleNames = { admin: 'Адмін', manager: 'Менеджер', viewer: 'Перегляд' };
+const roleNames = { none: 'Очікує доступу', admin: 'Адмін', manager: 'Менеджер', viewer: 'Перегляд' };
 
 function Shell({ children }) {
   const { user, logout } = useAuth();
@@ -19,7 +19,9 @@ function Shell({ children }) {
 function ProtectedRoute({ allowedRoles, children }) {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (allowedRoles && !allowedRoles.includes(user.role)) return <Navigate to="/dashboard" replace />;
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to={user.role === 'none' ? '/access-pending' : '/dashboard'} replace />;
+  }
   return children;
 }
 
@@ -29,7 +31,7 @@ function AuthCard({ eyebrow, title, description, children, footer }) {
 
 function FormMessage({ error, success }) {
   if (!error && !success) return null;
-  return <div className={`notice ${error ? 'notice-error' : 'notice-success'}`} role="status">{error || (typeof success === 'string' ? success : success?.message)}{success?.emailPreviewUrl && <> <a href={success.emailPreviewUrl} target="_blank" rel="noreferrer">Відкрити тестовий лист</a></>}</div>;
+  return <div className={`notice ${error ? 'notice-error' : 'notice-success'}`} role="status">{error || (typeof success === 'string' ? success : success?.message)}</div>;
 }
 
 function RegisterPage() {
@@ -45,12 +47,12 @@ function RegisterPage() {
     setBusy(true);
     try {
       const result = await apiRequest('/api/auth/register', { method: 'POST', body: JSON.stringify({ email: form.email, password: form.password }) });
-      navigate('/login', { state: { success: { message: result.message, emailPreviewUrl: result.emailPreviewUrl } } });
+      navigate('/login', { state: { success: result.message } });
     } catch (error) { setMessage({ error: error.message }); }
     finally { setBusy(false); }
   }
 
-  return <AuthCard eyebrow="РЕЄСТРАЦІЯ" title="Створіть акаунт" description="Підтвердьте пошту, щоб почати працювати." footer={<>Вже маєте акаунт? <Link to="/login">Увійти</Link></>}>
+  return <AuthCard eyebrow="РЕЄСТРАЦІЯ" title="Створіть акаунт" description="Після реєстрації адміністратор призначить вам роль і доступ до системи." footer={<>Вже маєте акаунт? <Link to="/login">Увійти</Link></>}>
     <form className="form-stack" onSubmit={submit}>
       <FormMessage {...message} />
       <label>Email<input type="email" name="email" autoComplete="email" required value={form.email} onChange={update} placeholder="name@company.com" /></label>
@@ -90,20 +92,10 @@ function LoginPage() {
   </AuthCard>;
 }
 
-function VerifyEmailPage() {
-  const { token } = useParams();
-  const [state, setState] = useState({ busy: true });
-  useEffect(() => {
-    let active = true;
-    apiRequest(`/api/auth/verify/${encodeURIComponent(token)}`)
-      .then((result) => active && setState({ success: result.message }))
-      .catch((error) => active && setState({ error: error.message }))
-      .finally(() => active && setState((current) => ({ ...current, busy: false })));
-    return () => { active = false; };
-  }, [token]);
-
-  return <AuthCard eyebrow="ПІДТВЕРДЖЕННЯ ПОШТИ" title={state.busy ? 'Перевіряємо адресу…' : state.error ? 'Посилання недійсне' : 'Пошта підтверджена'} description={state.busy ? 'Зачекайте, це займе лише мить.' : state.error || state.success}>
-    {!state.busy && <Link className="button button-primary button-wide" to="/login">Перейти до входу</Link>}
+function AccessPendingPage() {
+  const { logout } = useAuth();
+  return <AuthCard eyebrow="ОЧІКУЄ ДОСТУПУ" title="Акаунт створено" description="Адміністратор має призначити вам роль. Після цього вийдіть і ввійдіть знову, щоб отримати доступ.">
+    <button className="button button-primary button-wide" onClick={logout}>Вийти</button>
   </AuthCard>;
 }
 
@@ -162,7 +154,7 @@ function DashboardPage() {
     <div className="dashboard-heading"><div><span className="eyebrow">РОБОЧИЙ ПРОСТІР</span><h1>Панель постачання</h1><p>Керуйте поставками та відстежуйте кожен етап.</p></div><div className="user-chip"><span className="avatar">{user.role === 'admin' ? 'A' : user.role === 'manager' ? 'M' : 'V'}</span><span><b>{roleNames[user.role] || user.role}</b><small>{user.id}</small></span></div></div>
     {user.role === 'admin' && <div className="tabs"><button className={tab === 'supplies' ? 'active' : ''} onClick={() => setTab('supplies')}>Поставки</button><button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>Керування користувачами</button></div>}
     <FormMessage {...notice} />
-    {tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Команда</h2><p>Перегляд учасників і керування ролями.</p></div><span className="count-badge">{users.length} учасників</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>СТАТУС</th><th>РОЛЬ</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">Ви</span>}</td><td><span className={`status ${member.isVerified ? 'status-ok' : 'status-wait'}`}>{member.isVerified ? 'Підтверджено' : 'Очікує'}</span></td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Роль для ${member.email}`}><option value="viewer">Перегляд</option><option value="manager">Менеджер</option><option value="admin">Адмін</option></select></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">Користувачів поки немає.</div>}</div></section> : <>
+    {tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Команда</h2><p>Перегляд учасників і керування ролями.</p></div><span className="count-badge">{users.length} учасників</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>РОЛЬ</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">Ви</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Роль для ${member.email}`}><option value="none">Без доступу</option><option value="viewer">Перегляд</option><option value="manager">Менеджер</option><option value="admin">Адмін</option></select></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">Користувачів поки немає.</div>}</div></section> : <>
       {canEdit && <form className="create-panel" onSubmit={addSupply}><div><span className="eyebrow">НОВА ПОСТАВКА</span><h2>Додати запис</h2></div><div className="inline-form"><input aria-label="Назва поставки" required value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Наприклад, Пакування для виробництва" /><button className="button button-primary">+ Додати поставку</button></div></form>}
       <section className="panel"><div className="panel-heading"><div><h2>Поставки</h2><p>Список поточних записів календаря.</p></div><span className="count-badge">{supplies.length} записів</span></div>
         {loading ? <div className="empty-state">Завантажуємо дані…</div> : <div className="table-wrap"><table><thead><tr><th>НАЗВА</th><th>СТАТУС</th><th>ЕТАПИ</th><th>ДІЇ</th></tr></thead><tbody>{supplies.map((supply) => <tr key={supply._id} className={selected?._id === supply._id ? 'selected-row' : ''}>
@@ -184,8 +176,8 @@ function AppRoutes() {
     <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} replace />} />
     <Route path="/register" element={<RegisterPage />} />
     <Route path="/login" element={<LoginPage />} />
-    <Route path="/verify-email/:token" element={<VerifyEmailPage />} />
-    <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+    <Route path="/access-pending" element={<ProtectedRoute allowedRoles={['none']}><AccessPendingPage /></ProtectedRoute>} />
+    <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['admin', 'manager', 'viewer']}><DashboardPage /></ProtectedRoute>} />
     <Route path="*" element={<NotFoundPage />} />
   </Routes></Shell></BrowserRouter>;
 }

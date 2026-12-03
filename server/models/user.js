@@ -14,11 +14,9 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: true },
   role: {
     type: String,
-    enum: ['admin', 'manager', 'viewer'],
-    default: 'viewer'
-  },
-  isVerified: { type: Boolean, default: false },
-  verificationToken: { type: String, default: undefined }
+    enum: ['none', 'admin', 'manager', 'viewer'],
+    default: 'none'
+  }
 });
 
 module.exports = mongoose.model('User', userSchema);
