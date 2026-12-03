@@ -4,6 +4,7 @@ const mongoose = require('mongoose');
 const Supply = require("../models/supply");
 const authRoutes = require('./auth');
 const dashboardRoutes = require('./dashboardRoutes');
+const templateRoutes = require('./templateRoutes');
 const { verifyToken, checkRole } = require('../middleware/authMiddleware');
 const supplyStatuses = ['draft', 'in progress', 'closed'];
 const stepStatuses = ['planned', 'confirmed', 'finished'];
@@ -11,6 +12,7 @@ const stepStatuses = ['planned', 'confirmed', 'finished'];
 module.exports = function (app) {
   authRoutes(app);
   dashboardRoutes(app);
+  templateRoutes(app);
 
   app.route('/api/supply')
     .get(verifyToken, checkRole(['admin', 'manager', 'viewer']), async function (req, res){
