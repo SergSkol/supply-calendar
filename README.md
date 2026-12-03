@@ -6,7 +6,7 @@ Each step contains `date`, `title`, `comment`, `status`, and `duration`. Step st
 
 Managers and administrators can add, edit, and delete supply steps from the dashboard.
 
-Managers and administrators can create and delete supply templates from the `Шаблони` tab. Applying a template asks for the first step date; later step dates use their `duration` as a day offset from that first date. The new supply starts as `draft` with quantity `0`.
+Managers and administrators can create and delete supply templates from the `Templates` tab. Applying a template asks for the first step date; each later step date is calculated from the previous step date plus that step's `duration`. The new supply starts as `draft` with quantity `0`.
 
 The dashboard calendar defaults to today plus the next six days. Choose another start and end date to change the visible range; the fixed supply columns use at most half of the calendar width. Managers and administrators can click a supply or step in the calendar to open its existing edit form.
 
