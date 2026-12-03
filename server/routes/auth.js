@@ -33,7 +33,7 @@ module.exports = function (app) {
       });
       await user.save();
 
-      const baseUrl = (process.env.APP_BASE_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
+      const baseUrl = (process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
       const verificationUrl = `${baseUrl}/verify-email/${encodeURIComponent(verificationToken)}`;
 
       try {
