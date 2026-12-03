@@ -44,6 +44,34 @@
   white-space: nowrap;
 }
 
+.calendar-export {
+  border: 1px solid #e1e6ef;
+  height: 38px;
+  align-self: flex-end;
+  padding: 10px 12px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.calendar-status-filter {
+  align-self: flex-end;
+}
+
+.calendar-status-filter summary {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 38px;
+}
+
+.calendar-export:hover {
+  transform: none;
+  background: transparent;
+  box-shadow: none;
+  color: #65718a;
+  transition: none;
+}
+
 .calendar-step-group {
   min-height: 20px;
   gap: 2px;
@@ -56,6 +84,10 @@
 @media (max-width: 700px) {
   .main-content {
     width: calc(100% - 24px);
+  }
+
+  .calendar-range {
+    flex-wrap: wrap;
   }
 
   .calendar-table .calendar-date-cell {

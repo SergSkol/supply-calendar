@@ -56,17 +56,72 @@ function isWeekend(value) {
   return day === 0 || day === 6;
 }
 
+function csvCell(value) {
+  const text = value === null || value === undefined
+    ? ''
+    : value instanceof Date
+      ? value.toISOString()
+      : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function exportSuppliesToCsv(supplies) {
+  const supplyFields = ['_id', 'title', 'product', 'country', 'status', 'quantity', '__v'];
+  const stepFields = ['_id', 'date', 'title', 'comment', 'status', 'color', 'duration'];
+  const headers = [
+    ...supplyFields.map((field) => `supply_${field === '_id' ? 'id' : field === '__v' ? 'version' : field}`),
+    ...stepFields.map((field) => `step_${field === '_id' ? 'id' : field}`)
+  ];
+  const rows = supplies.flatMap((supply) => {
+    const steps = supply.steps?.length ? supply.steps : [null];
+    return steps.map((step) => [
+      ...supplyFields.map((field) => supply[field]),
+      ...stepFields.map((field) => step?.[field])
+    ]);
+  });
+  const csv = `\uFEFF${[headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n')}`;
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `supply-calendar-${formatDateInput(new Date())}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, canEdit, onEditSupply, onEditStep }) {
   const dates = makeDateRange(startDate, endDate);
   const invalidRange = !dates.length;
+  const [selectedStatuses, setSelectedStatuses] = useState(['in progress', 'draft']);
+  const filteredSupplies = supplies.filter((supply) => selectedStatuses.includes(supply.status || 'draft'));
 
   return <section className="panel calendar-panel">
     <div className="calendar-controls">
       <div><h2>Supply calendar</h2><p>Steps are arranged by their scheduled date.</p></div>
       <div className="calendar-range">
-        <label>From<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+        <label><input type="date" aria-label="Start date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
         <span>—</span>
-        <label>To<input type="date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+        <label><input type="date" aria-label="End date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+        <details className="calendar-status-filter">
+          <summary>Status ({selectedStatuses.length})</summary>
+          <div className="calendar-status-options">
+            {['draft', 'in progress', 'closed'].map((status) => <label key={status}>
+              <input
+                type="checkbox"
+                checked={selectedStatuses.includes(status)}
+                onChange={(event) => setSelectedStatuses((current) => event.target.checked
+                  ? [...current, status]
+                  : current.filter((value) => value !== status))}
+              />
+              {supplyStatusNames[status]}
+            </label>)}
+          </div>
+        </details>
+        <button type="button" className="button button-quiet calendar-export" onClick={() => {
+          const confirmed = window.confirm(`Export ${filteredSupplies.length} filtered supplies and all of their steps to CSV?`);
+          if (confirmed) exportSuppliesToCsv(filteredSupplies);
+        }}>Export CSV</button>
       </div>
     </div>
     {invalidRange ? <div className="empty-state">Choose a valid date range.</div> : loading ? <div className="empty-state">Loading data…</div> : <div className="calendar-scroll">
@@ -88,7 +143,7 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
           <tr>{dates.map((date) => <th className={`calendar-date-heading${isWeekend(date) ? ' calendar-weekend' : ''}`} key={date}>{displayCalendarDate(date)}</th>)}</tr>
         </thead>
         <tbody>
-          {supplies.map((supply) => <tr key={supply._id}>
+          {filteredSupplies.map((supply) => <tr key={supply._id}>
             <td className={`calendar-fixed calendar-left-title ${canEdit ? 'calendar-clickable' : ''}`} title={supply.title} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.title}</td>
             <td className={`calendar-fixed calendar-left-product ${canEdit ? 'calendar-clickable' : ''}`} title={supply.product} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.product}</td>
             <td className={`calendar-fixed calendar-left-quantity ${canEdit ? 'calendar-clickable' : ''}`} title={String(supply.quantity)} onClick={canEdit ? () => onEditSupply(supply) : undefined}>{supply.quantity}</td>
@@ -125,7 +180,7 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
           </tr>)}
         </tbody>
       </table>
-      {!supplies.length && <div className="empty-state">No supplies yet.</div>}
+      {!supplies.length ? <div className="empty-state">No supplies yet.</div> : !filteredSupplies.length && <div className="empty-state">No supplies match the selected statuses.</div>}
     </div>}
   </section>;
 }
