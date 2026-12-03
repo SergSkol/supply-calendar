@@ -48,4 +48,23 @@ module.exports = function (app) {
       return res.status(500).json({ error: 'User role could not be updated.' });
     }
   });
+
+  app.delete('/api/admin/users/:id', verifyToken, checkRole(['admin']), async (req, res) => {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: 'User id is invalid.' });
+    }
+    if (id === req.user.id) {
+      return res.status(400).json({ error: 'You cannot delete your own account.' });
+    }
+
+    try {
+      const result = await User.findByIdAndDelete(id);
+      if (!result) return res.status(404).json({ error: 'User not found.' });
+      return res.json({ message: 'User deleted.' });
+    } catch (error) {
+      console.error('Unable to delete user:', error);
+      return res.status(500).json({ error: 'User could not be deleted.' });
+    }
+  });
 };

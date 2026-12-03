@@ -3,6 +3,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user');
+const { verifyToken } = require('../middleware/authMiddleware');
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -64,6 +65,33 @@ module.exports = function (app) {
     } catch (error) {
       console.error('Login failed:', error);
       return res.status(500).json({ error: 'Login could not be completed.' });
+    }
+  });
+
+  app.patch('/api/auth/change-password', verifyToken, async (req, res) => {
+    const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: 'Current and new passwords are required.' });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+    }
+
+    try {
+      const user = await User.findById(req.user.id);
+      if (!user) return res.status(404).json({ error: 'User not found.' });
+      if (!(await bcrypt.compare(currentPassword, user.password))) {
+        return res.status(401).json({ error: 'Current password is incorrect.' });
+      }
+
+      user.password = await bcrypt.hash(newPassword, 12);
+      await user.save();
+      return res.json({ message: 'Password changed successfully.' });
+    } catch (error) {
+      console.error('Password change failed:', error);
+      return res.status(500).json({ error: 'Password could not be changed.' });
     }
   });
 };
