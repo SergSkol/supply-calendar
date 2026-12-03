@@ -6,6 +6,8 @@ Each step contains `date`, `title`, `comment`, `status`, and `duration`. Step st
 
 Managers and administrators can add, edit, and delete supply steps from the dashboard.
 
+The dashboard calendar defaults to today plus the next six days. Choose another start and end date to change the visible range; the fixed supply columns use at most half of the calendar width. Managers and administrators can click a supply or step in the calendar to open its existing edit form.
+
 User records contain `email`, a hashed `password`, and `role`.
 
 ## How to run local:
