@@ -1,14 +1,17 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { STEP_COLORS, DEFAULT_STEP_COLOR } = require('../constants/stepColors');
 
 const templateStepSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true },
+  comment: { type: String, trim: true, default: '' },
   status: {
     type: String,
     enum: ['planned', 'confirmed', 'finished'],
     default: 'planned'
   },
+  color: { type: String, enum: STEP_COLORS, default: DEFAULT_STEP_COLOR },
   duration: {
     type: Number,
     required: true,
@@ -22,7 +25,6 @@ const supplyTemplateSchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true },
   product: { type: String, required: true, trim: true },
   country: { type: String, trim: true, default: '' },
-  transport: { type: String, trim: true, default: '' },
   status: { type: String, enum: ['draft'], default: 'draft' },
   quantity: {
     type: Number,

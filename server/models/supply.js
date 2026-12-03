@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { STEP_COLORS, DEFAULT_STEP_COLOR } = require('../constants/stepColors');
 
 const stepSchema = new mongoose.Schema({
   date: { type: Date, required: true },
@@ -11,6 +12,7 @@ const stepSchema = new mongoose.Schema({
     enum: ['planned', 'confirmed', 'finished'],
     default: 'planned'
   },
+  color: { type: String, enum: STEP_COLORS, default: DEFAULT_STEP_COLOR },
   duration: {
     type: Number,
     required: true,
@@ -24,7 +26,6 @@ const supplySchema = new mongoose.Schema({
   title: { type: String, required: true, trim: true },
   product: { type: String, required: true, trim: true },
   country: { type: String, trim: true, default: '' },
-  transport: { type: String, trim: true, default: '' },
   status: {
     type: String,
     enum: ['draft', 'in progress', 'closed'],
