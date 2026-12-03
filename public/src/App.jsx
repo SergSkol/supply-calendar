@@ -300,7 +300,7 @@ function TemplatesView({ templates, loading, onCreate, onUpdate, onDelete, onApp
         {form.steps.map((step, index) => <div className="template-step-row" key={index}>
           <label>Title<input required value={step.title} onChange={(event) => updateStep(index, 'title', event.target.value)} /></label>
           <span className="template-step-status">Planned</span>
-          <label>Duration, days from first step<input type="number" min="0" step="1" required value={step.duration} onChange={(event) => updateStep(index, 'duration', event.target.value === '' ? '' : Number(event.target.value))} /></label>
+          <label>Duration, days from previous step<input type="number" min="0" step="1" required value={step.duration} onChange={(event) => updateStep(index, 'duration', event.target.value === '' ? '' : Number(event.target.value))} /></label>
           <button type="button" className="text-button danger-text" disabled={form.steps.length === 1} onClick={() => setForm({ ...form, steps: form.steps.filter((_, stepIndex) => stepIndex !== index) })}>Remove</button>
         </div>)}
         <button type="button" className="text-button" onClick={() => setForm({ ...form, steps: [...form.steps, { title: '', duration: 0 }] })}>+ Add step</button>
@@ -313,7 +313,7 @@ function TemplatesView({ templates, loading, onCreate, onUpdate, onDelete, onApp
       {loading ? <div className="empty-state">Loading templates…</div> : !templates.length ? <div className="empty-state">No templates yet.</div> : <div className="template-list">
         {templates.map((template) => <article className="template-card" key={template._id}>
           <div className="template-card-heading"><div><span className="eyebrow">{template.product}</span><h3>{template.title}</h3><p>{[template.country, template.transport].filter(Boolean).join(' · ') || 'Country and transport not specified'}</p></div><div className="template-fixed-values"><span className="status status-neutral">Draft</span><small>Quantity: 0</small></div></div>
-          <div className="template-step-list">{template.steps.map((step, index) => <div className="template-step-summary" key={step._id || index}><b>{index + 1}. {step.title}</b><span>Planned</span><small>{index === 0 ? 'First step — selected date' : `+${step.duration} days from the first step`}</small></div>)}</div>
+          <div className="template-step-list">{template.steps.map((step, index) => <div className="template-step-summary" key={step._id || index}><b>{index + 1}. {step.title}</b><span>Planned</span><small>{index === 0 ? 'First step — selected date' : `+${step.duration} days from the previous step`}</small></div>)}</div>
           {applyingId === template._id ? <form className="template-apply-form" onSubmit={(event) => { event.preventDefault(); apply(template._id); }}><label>First step date<input type="date" required value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label><button className="button button-primary">Create supply</button><button type="button" className="button button-quiet" onClick={() => { setApplyingId(null); setStartDate(''); }}>Cancel</button></form> : <div className="template-card-actions"><button className="button button-primary" onClick={() => { setForm(emptyTemplateForm()); setEditingId(null); setApplyingId(template._id); }}>Apply</button><button className="text-button" onClick={() => editTemplate(template)}>Edit</button><button className="text-button danger-text" onClick={() => onDelete(template)}>Delete</button></div>}
         </article>)}
       </div>}
@@ -451,7 +451,7 @@ function DashboardPage() {
         method: 'POST',
         body: JSON.stringify({ startDate })
       }, token);
-      const lastOffset = Math.max(0, ...supply.steps.slice(1).map((step) => step.duration));
+      const lastOffset = supply.steps.slice(1).reduce((total, step) => total + step.duration, 0);
       const lastDate = new Date(`${startDate}T00:00:00.000Z`);
       lastDate.setUTCDate(lastDate.getUTCDate() + Math.max(6, lastOffset));
       setCalendarStartDate(startDate);
