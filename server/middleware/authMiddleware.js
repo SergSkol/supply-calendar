@@ -1,8 +1,9 @@
 'use strict';
 
 const jwt = require('jsonwebtoken');
+const User = require('../models/user');
 
-function verifyToken(req, res, next) {
+async function verifyToken(req, res, next) {
   const authorization = req.get('Authorization') || '';
   const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
 
@@ -17,14 +18,21 @@ function verifyToken(req, res, next) {
   try {
     const payload = jwt.verify(match[1], process.env.JWT_SECRET);
     const id = payload.userId || payload.id || payload.sub;
-    if (!id || typeof payload.role !== 'string') {
+    if (!id) {
       return res.status(401).json({ error: 'Authorization token is invalid.' });
     }
 
-    req.user = { id, role: payload.role };
+    const account = await User.findById(id).select('role').lean();
+    if (!account) return res.status(401).json({ error: 'Account no longer exists.' });
+
+    req.user = { id, role: account.role };
     return next();
   } catch (error) {
-    return res.status(401).json({ error: 'Authorization token is invalid or expired.' });
+    if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
+      return res.status(401).json({ error: 'Authorization token is invalid or expired.' });
+    }
+    console.error('Authorization failed:', error);
+    return res.status(500).json({ error: 'Authorization could not be checked.' });
   }
 }
 

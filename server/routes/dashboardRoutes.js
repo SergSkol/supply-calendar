@@ -15,7 +15,7 @@ module.exports = function (app) {
 
   app.get('/api/admin/users', verifyToken, checkRole(['admin']), async (req, res) => {
     try {
-      const users = await User.find().select('email role isVerified createdAt').lean();
+      const users = await User.find().select('email role createdAt').lean();
       return res.json(users);
     } catch (error) {
       console.error('Unable to list users:', error);
@@ -30,15 +30,15 @@ module.exports = function (app) {
     if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({ error: 'User id is invalid.' });
     }
-    if (!['admin', 'manager', 'viewer'].includes(role)) {
-      return res.status(400).json({ error: 'Role must be admin, manager, or viewer.' });
+    if (!['none', 'admin', 'manager', 'viewer'].includes(role)) {
+      return res.status(400).json({ error: 'Role must be none, admin, manager, or viewer.' });
     }
 
     try {
       const user = await User.findByIdAndUpdate(
         id,
         { $set: { role } },
-        { new: true, runValidators: true, projection: 'email role isVerified createdAt' }
+        { new: true, runValidators: true, projection: 'email role createdAt' }
       ).lean();
 
       if (!user) return res.status(404).json({ error: 'User not found.' });
