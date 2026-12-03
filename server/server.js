@@ -9,6 +9,7 @@ require('dotenv').config({ path: path.join(projectRoot, '.env') });
 
 const apiRoutes         = require('./routes/api.js');
 const mongoose          = require('mongoose');
+const Supply            = require('./models/supply');
 
 const app = express();
 
@@ -16,15 +17,24 @@ app.use('/public', express.static(path.join(projectRoot, 'public')));
 app.use(express.static(path.join(projectRoot, 'dist')));
 
 // Connect to database
-mongoose
+const databaseReady = mongoose
 .connect(process.env.DB, {
   useNewUrlParser: true, 
   useUnifiedTopology: true })
-.then(() => console.log("Database connected"))
-.catch(err => console.log(err));
+.then(async () => {
+  console.log('Database connected');
+  await Supply.migrateLegacySteps();
+  console.log('Legacy step migration complete');
+});
+databaseReady.catch(err => console.error('Database connection or migration failed:', err));
 
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true }));
+app.use('/api', function (req, res, next) {
+  databaseReady.then(() => next()).catch(() => {
+    res.status(503).json({ error: 'Database is not available.' });
+  });
+});
 
 //Index page (static HTML)
 app.route('/')
