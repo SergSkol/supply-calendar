@@ -25,7 +25,8 @@
 .template-fixed-values small{font-size:9px;color:#8a95a8}
 .template-step-list{display:grid;margin:15px 0;border-top:1px solid #edf0f5}
 .template-step-summary{display:grid;grid-template-columns:minmax(80px,1fr) auto;gap:4px 10px;padding:9px 0;border-bottom:1px solid #edf0f5}
-.template-step-summary b{font-size:11px;color:#46536a;overflow-wrap:anywhere}
+.template-step-summary b{display:flex;align-items:center;gap:7px;font-size:11px;color:#46536a;overflow-wrap:anywhere}
+.template-step-color-swatch{display:inline-block;flex:0 0 14px;width:14px;height:14px;border:1px solid #b9c3d1;border-radius:3px}
 .template-step-summary>span{font-size:9px;font-weight:700;color:#9a701e;background:#fff4d8;border-radius:12px;padding:3px 7px}
 .template-step-summary small{grid-column:1/-1;color:#8a95a8;font-size:9px}
 .template-card-actions,.template-apply-form{display:flex;align-items:center;gap:12px}
