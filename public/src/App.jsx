@@ -3,7 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate 
 import { apiRequest, AuthProvider, useAuth } from './AuthContext.jsx';
 
 const roleNames = { none: 'Pending access', admin: 'Administrator', manager: 'Manager', viewer: 'Viewer' };
-const supplyStatusNames = { draft: 'Draft', 'in progress': 'In progress', closed: 'Closed' };
+const supplyStatusNames = { draft: 'Draft', 'in progress': 'Open', closed: 'Closed' };
 const stepStatusNames = { planned: 'Planned', confirmed: 'Confirmed', finished: 'Finished' };
 const STEP_COLORS = ['#DCEEFF', '#DFF3E4', '#FFF1CC', '#FCE1E4', '#E9E1FF', '#DDF5F2', '#FFDCC8', '#E4E1FF', '#E8F0D1', '#F8DDE8'];
 const emptySupplyForm = () => ({ title: '', product: '', country: '', status: 'draft', quantity: 0 });
@@ -652,7 +652,7 @@ function DashboardPage() {
           <label>Title<input required value={supplyForm.title} onChange={(event) => setSupplyForm({ ...supplyForm, title: event.target.value })} /></label>
           <label>Product<input required value={supplyForm.product} onChange={(event) => setSupplyForm({ ...supplyForm, product: event.target.value })} /></label>
           <label>Country<input value={supplyForm.country} onChange={(event) => setSupplyForm({ ...supplyForm, country: event.target.value })} /></label>
-          <label>Status<select value={supplyForm.status} onChange={(event) => setSupplyForm({ ...supplyForm, status: event.target.value })}><option value="draft">Draft</option><option value="in progress">In progress</option><option value="closed">Closed</option></select></label>
+          <label>Status<select value={supplyForm.status} onChange={(event) => setSupplyForm({ ...supplyForm, status: event.target.value })}><option value="draft">Draft</option><option value="in progress">Open</option><option value="closed">Closed</option></select></label>
           <label>Quantity<input type="number" min="0" step="1" required value={supplyForm.quantity} onChange={(event) => setSupplyForm({ ...supplyForm, quantity: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
         </div>
         <div className="form-actions"><button className="button button-primary">{editing ? 'Save changes' : '+ Add supply'}</button>{editing && <button type="button" className="button button-quiet" onClick={cancelCalendarEdit}>Cancel</button>}</div>
