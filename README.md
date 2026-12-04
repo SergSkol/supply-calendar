@@ -8,7 +8,7 @@ Managers and administrators can add, edit, and delete supply steps from the dash
 
 Managers and administrators can create and delete supply templates from the `Templates` tab. Applying a template asks for the first step date; each later step date is calculated from the previous step date plus that step's `duration`. The new supply starts as `draft` with quantity `0`.
 
-The dashboard calendar defaults to a 30-day range starting today. Choose another start and end date to change the visible range. Managers and administrators can click a supply or step in the calendar to open its existing edit form.
+The dashboard calendar defaults to a 31-day range from 15 days before today through 15 days after today. Choose another start and end date to change the visible range. Managers and administrators can click a supply or step in the calendar to open its existing edit form.
 
 User records contain `email`, a hashed `password`, and `role`.
 
