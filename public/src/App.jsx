@@ -5,7 +5,7 @@ import { apiRequest, AuthProvider, useAuth } from './AuthContext.jsx';
 const roleNames = { none: 'Pending access', admin: 'Administrator', manager: 'Manager', viewer: 'Viewer' };
 const supplyStatusNames = { draft: 'Draft', 'in progress': 'In progress', closed: 'Closed' };
 const stepStatusNames = { planned: 'Planned', confirmed: 'Confirmed', finished: 'Finished' };
-const STEP_COLORS = ['#DCEEFF', '#DFF3E4', '#FFF1CC', '#FCE1E4', '#E9E1FF', '#DDF5F2'];
+const STEP_COLORS = ['#DCEEFF', '#DFF3E4', '#FFF1CC', '#FCE1E4', '#E9E1FF', '#DDF5F2', '#FFDCC8', '#E4E1FF', '#E8F0D1', '#F8DDE8'];
 const emptySupplyForm = () => ({ title: '', product: '', country: '', status: 'draft', quantity: 0 });
 const emptyStepForm = () => ({ date: '', title: '', comment: '', status: 'planned', color: STEP_COLORS[0], duration: 0 });
 
@@ -90,10 +90,13 @@ function exportSuppliesToCsv(supplies) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, canEdit, onEditSupply, onEditStep }) {
+function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, canEdit, onEditSupply, onEditStep, onMoveStep }) {
   const dates = makeDateRange(startDate, endDate);
   const invalidRange = !dates.length;
   const [selectedStatuses, setSelectedStatuses] = useState(['in progress', 'draft']);
+  const [draggingStep, setDraggingStep] = useState(null);
+  const [dragOverDate, setDragOverDate] = useState(null);
+  const suppressClickUntil = useRef(0);
   const filteredSupplies = supplies.filter((supply) => selectedStatuses.includes(supply.status || 'draft'));
 
   return <section className="panel calendar-panel">
@@ -151,16 +154,45 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
             <td className={`calendar-fixed calendar-left-status ${canEdit ? 'calendar-clickable' : ''}`} onClick={canEdit ? () => onEditSupply(supply) : undefined}><span className={`calendar-supply-status calendar-supply-${(supply.status || 'draft').replace(/\s+/g, '-')}`}>{supplyStatusNames[supply.status] || supply.status}</span></td>
             {dates.map((date) => {
               const steps = (supply.steps || []).filter((step) => calendarDateKey(step.date) === date);
-              return <td className={`calendar-date-cell${isWeekend(date) ? ' calendar-weekend' : ''}`} key={`${supply._id}-${date}`}>
+              const isDropTarget = draggingStep?.supplyId === supply._id && dragOverDate === date;
+              return <td
+                className={`calendar-date-cell${isWeekend(date) ? ' calendar-weekend' : ''}${isDropTarget ? ' calendar-date-drop-target' : ''}`}
+                key={`${supply._id}-${date}`}
+                onDragOver={canEdit && draggingStep?.supplyId === supply._id ? (event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = 'move';
+                  setDragOverDate(date);
+                } : undefined}
+                onDrop={canEdit && draggingStep?.supplyId === supply._id ? (event) => {
+                  event.preventDefault();
+                  const { step } = draggingStep;
+                  setDraggingStep(null);
+                  setDragOverDate(null);
+                  suppressClickUntil.current = Date.now() + 500;
+                  if (calendarDateKey(step.date) !== date) {
+                    onMoveStep(supply, step, date);
+                  }
+                } : undefined}
+              >
                 {steps.length > 0 && <div className="calendar-step-group" style={{ '--event-count': steps.length }}>
                   {steps.map((step, index) => <article
-                    className={`calendar-step ${canEdit ? 'calendar-step-clickable' : ''}`}
+                    className={`calendar-step ${canEdit ? 'calendar-step-clickable' : ''}${canEdit ? ' calendar-step-draggable' : ''}`}
                     style={{ backgroundColor: step.color || STEP_COLORS[0] }}
                     key={step._id || `${date}-${index}`}
+                    draggable={Boolean(canEdit && step._id)}
                     role={canEdit ? 'button' : undefined}
                     tabIndex={0}
                     aria-label={`${step.title}, ${stepStatusNames[step.status] || step.status}${step.comment ? `, ${step.comment}` : ''}`}
-                    onClick={canEdit ? () => onEditStep(supply, step) : undefined}
+                    onDragStart={canEdit && step._id ? (event) => {
+                      event.dataTransfer.effectAllowed = 'move';
+                      event.dataTransfer.setData('text/plain', step._id);
+                      setDraggingStep({ supplyId: supply._id, step });
+                    } : undefined}
+                    onDragEnd={() => { setDraggingStep(null); setDragOverDate(null); }}
+                    onClick={canEdit ? () => {
+                      if (Date.now() < suppressClickUntil.current) return;
+                      onEditStep(supply, step);
+                    } : undefined}
                     onKeyDown={canEdit ? (event) => {
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
@@ -423,6 +455,7 @@ function DashboardPage() {
   const [stepForm, setStepForm] = useState(emptyStepForm);
   const [editing, setEditing] = useState(null);
   const [editingStep, setEditingStep] = useState(null);
+  const [calendarEdit, setCalendarEdit] = useState(false);
   const [tab, setTab] = useState('calendar');
   const stepEditorRef = useRef(null);
   const [calendarStartDate, setCalendarStartDate] = useState(() => formatDateInput(new Date()));
@@ -460,20 +493,28 @@ function DashboardPage() {
     catch (error) { setNotice({ error: error.message }); return false; }
   }
 
-  function saveSupply(event) {
+  async function saveSupply(event) {
     event.preventDefault();
     const isEditing = Boolean(editing);
     const url = isEditing ? `/api/supply/${editing}` : '/api/supply';
-    action(() => apiRequest(url, { method: isEditing ? 'PATCH' : 'POST', body: JSON.stringify(supplyForm) }, token)
+    const saved = await action(() => apiRequest(url, { method: isEditing ? 'PATCH' : 'POST', body: JSON.stringify(supplyForm) }, token)
       .then(() => { setSupplyForm(emptySupplyForm()); setEditing(null); }), isEditing ? 'Changes saved.' : 'Supply added.');
+    if (saved && calendarEdit) {
+      setCalendarEdit(false);
+      setTab('calendar');
+    }
   }
-  function addStep(event, id) {
+  async function addStep(event, id) {
     event.preventDefault();
     const isEditing = Boolean(editingStep);
     const url = isEditing ? `/api/supply/${id}/steps/${editingStep}` : `/api/supply/${id}`;
     const body = isEditing ? stepForm : { step: stepForm };
-    action(() => apiRequest(url, { method: isEditing ? 'PATCH' : 'POST', body: JSON.stringify(body) }, token)
+    const saved = await action(() => apiRequest(url, { method: isEditing ? 'PATCH' : 'POST', body: JSON.stringify(body) }, token)
       .then(() => { setStepForm(emptyStepForm()); setEditingStep(null); }), isEditing ? 'Step updated.' : 'Step added.');
+    if (saved && calendarEdit) {
+      setCalendarEdit(false);
+      setTab('calendar');
+    }
   }
   function deleteStep(supplyId, step) {
     if (!window.confirm(`Delete step “${step.title}”? This action cannot be undone.`)) return;
@@ -507,14 +548,39 @@ function DashboardPage() {
     });
   }
   function editSupplyFromCalendar(supply) {
+    setCalendarEdit(true);
     setSelected(supply);
     startEditingSupply(supply);
     setTab('supplies');
   }
   function editStepFromCalendar(supply, step) {
+    setCalendarEdit(true);
     setSelected(supply);
     startEditingStep(step);
     setTab('supplies');
+  }
+  function moveStepFromCalendar(supply, step, date) {
+    action(() => apiRequest(`/api/supply/${supply._id}/steps/${step._id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        date,
+        title: step.title,
+        comment: step.comment || '',
+        status: step.status,
+        color: step.color || STEP_COLORS[0],
+        duration: step.duration || 0
+      })
+    }, token), 'Step date updated.');
+  }
+  function cancelCalendarEdit() {
+    setEditing(null);
+    setEditingStep(null);
+    setSupplyForm(emptySupplyForm());
+    setStepForm(emptyStepForm());
+    if (calendarEdit) {
+      setCalendarEdit(false);
+      setTab('calendar');
+    }
   }
   function deleteSupply(id) {
     if (!window.confirm('Delete this supply?')) return;
@@ -556,7 +622,7 @@ function DashboardPage() {
     <div className="dashboard-heading"><div><span className="eyebrow">WORKSPACE</span><h1>Supply dashboard</h1><p>Manage supplies and track every step.</p></div><div className="user-chip"><span className="avatar">{user.role === 'admin' ? 'A' : user.role === 'manager' ? 'M' : 'V'}</span><span><b>{roleNames[user.role] || user.role}</b><small>{user.id}</small></span></div></div>
      <div className="tabs"><button className={tab === 'calendar' ? 'active' : ''} onClick={() => setTab('calendar')}>Calendar</button><button className={tab === 'supplies' ? 'active' : ''} onClick={() => setTab('supplies')}>Supplies</button>{canEdit && <button className={tab === 'templates' ? 'active' : ''} onClick={() => setTab('templates')}>Templates</button>}{user.role === 'admin' && <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>User management</button>}</div>
     <FormMessage {...notice} />
-    {tab === 'calendar' ? <CalendarView supplies={supplies} loading={loading} startDate={calendarStartDate} setStartDate={setCalendarStartDate} endDate={calendarEndDate} setEndDate={setCalendarEndDate} canEdit={canEdit} onEditSupply={editSupplyFromCalendar} onEditStep={editStepFromCalendar} /> : tab === 'templates' && canEdit ? <TemplatesView templates={templates} loading={loading} onCreate={createTemplate} onUpdate={updateTemplate} onDelete={deleteTemplate} onApply={applyTemplate} /> : tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Team</h2><p>View team members and manage their roles.</p></div><span className="count-badge">{users.length} members</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>ROLE</th><th>ACTIONS</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">You</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Role for ${member.email}`}><option value="none">No access</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Administrator</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Delete</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">No users yet.</div>}</div></section> : <>
+    {tab === 'calendar' ? <CalendarView supplies={supplies} loading={loading} startDate={calendarStartDate} setStartDate={setCalendarStartDate} endDate={calendarEndDate} setEndDate={setCalendarEndDate} canEdit={canEdit} onEditSupply={editSupplyFromCalendar} onEditStep={editStepFromCalendar} onMoveStep={moveStepFromCalendar} /> : tab === 'templates' && canEdit ? <TemplatesView templates={templates} loading={loading} onCreate={createTemplate} onUpdate={updateTemplate} onDelete={deleteTemplate} onApply={applyTemplate} /> : tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Team</h2><p>View team members and manage their roles.</p></div><span className="count-badge">{users.length} members</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>ROLE</th><th>ACTIONS</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">You</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Role for ${member.email}`}><option value="none">No access</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Administrator</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Delete</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">No users yet.</div>}</div></section> : <>
       {canEdit && <form className="create-panel supply-form-panel" onSubmit={saveSupply}>
         <div className="panel-heading"><div><span className="eyebrow">{editing ? 'EDITING' : 'NEW SUPPLY'}</span><h2>{editing ? 'Edit supply' : 'Add a supply'}</h2></div></div>
         <div className="supply-fields">
@@ -566,7 +632,7 @@ function DashboardPage() {
           <label>Status<select value={supplyForm.status} onChange={(event) => setSupplyForm({ ...supplyForm, status: event.target.value })}><option value="draft">Draft</option><option value="in progress">In progress</option><option value="closed">Closed</option></select></label>
           <label>Quantity<input type="number" min="0" step="1" required value={supplyForm.quantity} onChange={(event) => setSupplyForm({ ...supplyForm, quantity: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
         </div>
-        <div className="form-actions"><button className="button button-primary">{editing ? 'Save changes' : '+ Add supply'}</button>{editing && <button type="button" className="button button-quiet" onClick={() => { setEditing(null); setSupplyForm(emptySupplyForm()); }}>Cancel</button>}</div>
+        <div className="form-actions"><button className="button button-primary">{editing ? 'Save changes' : '+ Add supply'}</button>{editing && <button type="button" className="button button-quiet" onClick={cancelCalendarEdit}>Cancel</button>}</div>
       </form>}
       <section className="panel"><div className="panel-heading"><div><h2>Supplies</h2><p>Current calendar entries.</p></div><span className="count-badge">{supplies.length} items</span></div>
         {loading ? <div className="empty-state">Loading data…</div> : <div className="table-wrap"><table><thead><tr><th>TITLE</th><th>PRODUCT</th><th>COUNTRY</th><th>QUANTITY</th><th>STATUS</th><th>STEPS</th><th>ACTIONS</th></tr></thead><tbody>{supplies.map((supply) => <tr key={supply._id} className={selected?._id === supply._id ? 'selected-row' : ''}>
@@ -583,7 +649,7 @@ function DashboardPage() {
           <label>Status<select value={stepForm.status} onChange={(event) => setStepForm({ ...stepForm, status: event.target.value })}><option value="planned">Planned</option><option value="confirmed">Confirmed</option><option value="finished">Finished</option></select></label>
           <label>Duration<input type="number" min="0" step="1" required value={stepForm.duration} onChange={(event) => setStepForm({ ...stepForm, duration: event.target.value === '' ? '' : Number(event.target.value) })} /></label>
           <label className="step-color-field">Color<StepColorPalette value={stepForm.color} onChange={(color) => setStepForm({ ...stepForm, color })} /></label>
-          <div className="form-actions step-actions"><button className="button button-primary">{editingStep ? 'Save step' : 'Add step'}</button>{editingStep && <button type="button" className="button button-quiet" onClick={() => { setEditingStep(null); setStepForm(emptyStepForm()); }}>Cancel</button>}</div>
+          <div className="form-actions step-actions"><button className="button button-primary">{editingStep ? 'Save step' : 'Add step'}</button>{editingStep && <button type="button" className="button button-quiet" onClick={cancelCalendarEdit}>Cancel</button>}</div>
         </form>}
         <div className="steps-list">{selected.steps?.map((step, index) => <article className="step-card" key={step._id || `${step.date}-${index}`}><span className="step-dot" /><div className="step-card-main"><b>{step.title}</b><span>{step.comment || 'No comment'}</span></div><div className="step-card-meta"><span className="status status-neutral">{stepStatusNames[step.status] || step.status}</span><time>{new Date(step.date).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })}</time><small>Duration: {step.duration}</small></div>{canEdit && step._id && <div className="step-actions-row"><button className="text-button" onClick={() => startEditingStep(step)}>Edit</button><button className="text-button danger-text" onClick={() => deleteStep(selected._id, step)}>Delete</button></div>}</article>)}</div>
         {!selected.steps?.length && <p className="muted detail-empty">No steps planned yet.</p>}

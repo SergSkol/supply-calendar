@@ -8,7 +8,7 @@
 .step-editor .step-actions{grid-column:1/-1;padding:0}
 .step-editor{grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;padding-bottom:20px}
 .step-color-field{min-width:0}
-.step-color-palette{height:40px;display:flex;align-items:center;gap:7px}
+.step-color-palette{min-height:40px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}
 .step-color-option{width:24px;height:24px;padding:0;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #ccd3df;cursor:pointer}
 .step-color-option.selected{box-shadow:0 0 0 2px #4668e8}
 .step-color-option:focus-visible{outline:2px solid #4668e8;outline-offset:3px}
