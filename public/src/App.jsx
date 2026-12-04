@@ -92,12 +92,23 @@ function exportSuppliesToCsv(supplies) {
 
 function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, canEdit, onEditSupply, onEditStep, onMoveStep }) {
   const dates = makeDateRange(startDate, endDate);
+  const today = formatDateInput(new Date());
   const invalidRange = !dates.length;
   const [selectedStatuses, setSelectedStatuses] = useState(['in progress', 'draft']);
   const [draggingStep, setDraggingStep] = useState(null);
   const [dragOverDate, setDragOverDate] = useState(null);
   const suppressClickUntil = useRef(0);
   const filteredSupplies = supplies.filter((supply) => selectedStatuses.includes(supply.status || 'draft'));
+  const stageLegend = new Map();
+  filteredSupplies.forEach((supply) => {
+    (supply.steps || []).forEach((step) => {
+      const name = step.title?.trim();
+      if (!name) return;
+      const color = step.color || STEP_COLORS[0];
+      if (!stageLegend.has(color)) stageLegend.set(color, new Set());
+      stageLegend.get(color).add(name);
+    });
+  });
 
   return <section className="panel calendar-panel">
     <div className="calendar-controls">
@@ -127,7 +138,14 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
         }}>Export CSV</button>
       </div>
     </div>
-    {invalidRange ? <div className="empty-state">Choose a valid date range.</div> : loading ? <div className="empty-state">Loading data…</div> : <div className="calendar-scroll">
+    {invalidRange ? <div className="empty-state">Choose a valid date range.</div> : loading ? <div className="empty-state">Loading data…</div> : <>
+      {stageLegend.size > 0 && <div className="calendar-stage-legend" aria-label="Stage color legend">
+        {[...stageLegend.entries()].map(([color, names]) => <div className="calendar-stage-legend-item" key={color}>
+          <span className="calendar-stage-legend-swatch" style={{ backgroundColor: color }} aria-hidden="true" />
+          <span>{[...names].join(', ')}</span>
+        </div>)}
+      </div>}
+      <div className="calendar-scroll">
       <table className="calendar-table">
         <colgroup>
           <col className="calendar-col-title" /><col className="calendar-col-product" /><col className="calendar-col-quantity" />
@@ -143,7 +161,7 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
             <th className="calendar-fixed calendar-left-status" rowSpan="2">Status</th>
             <th className="calendar-dates-heading" colSpan={dates.length}>Dates</th>
           </tr>
-          <tr>{dates.map((date) => <th className={`calendar-date-heading${isWeekend(date) ? ' calendar-weekend' : ''}`} key={date}>{displayCalendarDate(date)}</th>)}</tr>
+          <tr>{dates.map((date) => <th className={`calendar-date-heading${isWeekend(date) ? ' calendar-weekend' : ''}${date === today ? ' calendar-today' : ''}`} key={date}>{displayCalendarDate(date)}</th>)}</tr>
         </thead>
         <tbody>
           {filteredSupplies.map((supply) => <tr key={supply._id}>
@@ -213,7 +231,8 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
         </tbody>
       </table>
       {!supplies.length ? <div className="empty-state">No supplies yet.</div> : !filteredSupplies.length && <div className="empty-state">No supplies match the selected statuses.</div>}
-    </div>}
+      </div>
+    </>}
   </section>;
 }
 
@@ -458,10 +477,14 @@ function DashboardPage() {
   const [calendarEdit, setCalendarEdit] = useState(false);
   const [tab, setTab] = useState('calendar');
   const stepEditorRef = useRef(null);
-  const [calendarStartDate, setCalendarStartDate] = useState(() => formatDateInput(new Date()));
+  const [calendarStartDate, setCalendarStartDate] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 15);
+    return formatDateInput(date);
+  });
   const [calendarEndDate, setCalendarEndDate] = useState(() => {
     const date = new Date();
-    date.setDate(date.getDate() + 29);
+    date.setDate(date.getDate() + 15);
     return formatDateInput(date);
   });
   const [notice, setNotice] = useState({});
