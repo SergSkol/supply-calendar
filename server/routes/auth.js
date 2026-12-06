@@ -3,6 +3,7 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/user');
+const InvitationCode = require('../models/invitationCode');
 const { verifyToken } = require('../middleware/authMiddleware');
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -11,6 +12,7 @@ module.exports = function (app) {
   app.post('/api/auth/register', async (req, res) => {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';
+    const invitationCode = typeof req.body.invitationCode === 'string' ? req.body.invitationCode.trim() : '';
 
     if (!emailPattern.test(email)) {
       return res.status(400).json({ error: 'A valid email address is required.' });
@@ -18,8 +20,15 @@ module.exports = function (app) {
     if (password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters long.' });
     }
+    if (!invitationCode) {
+      return res.status(400).json({ error: 'A valid invitation code is required.' });
+    }
 
     try {
+      const activeInvitation = await InvitationCode.findById('registration').select('code').lean();
+      if (!activeInvitation || activeInvitation.code !== invitationCode) {
+        return res.status(403).json({ error: 'The invitation code is invalid.' });
+      }
       if (await User.exists({ email })) {
         return res.status(409).json({ error: 'An account with this email already exists.' });
       }
