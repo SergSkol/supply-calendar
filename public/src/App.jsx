@@ -268,7 +268,7 @@ function FormMessage({ error, success }) {
 
 function RegisterPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ email: '', password: '', confirm: '', invitationCode: '' });
   const [message, setMessage] = useState({});
   const [busy, setBusy] = useState(false);
   const update = (event) => setForm({ ...form, [event.target.name]: event.target.value });
@@ -278,7 +278,7 @@ function RegisterPage() {
     if (form.password !== form.confirm) return setMessage({ error: 'Passwords do not match.' });
     setBusy(true);
     try {
-      const result = await apiRequest('/api/auth/register', { method: 'POST', body: JSON.stringify({ email: form.email, password: form.password }) });
+      const result = await apiRequest('/api/auth/register', { method: 'POST', body: JSON.stringify({ email: form.email, password: form.password, invitationCode: form.invitationCode }) });
       navigate('/login', { state: { success: result.message } });
     } catch (error) { setMessage({ error: error.message }); }
     finally { setBusy(false); }
@@ -287,6 +287,7 @@ function RegisterPage() {
   return <AuthCard eyebrow="REGISTER" title="Create your account" description="An administrator will assign your role and access after you register." footer={<>Already have an account? <Link to="/login">Sign in</Link></>}>
     <form className="form-stack" onSubmit={submit}>
       <FormMessage {...message} />
+      <label>Invitation code<input type="text" name="invitationCode" autoComplete="off" required value={form.invitationCode} onChange={update} placeholder="Enter your invitation code" /></label>
       <label>Email<input type="email" name="email" autoComplete="email" required value={form.email} onChange={update} placeholder="name@company.com" /></label>
       <label>Password<input type="password" name="password" autoComplete="new-password" minLength="8" required value={form.password} onChange={update} placeholder="At least 8 characters" /></label>
       <label>Confirm password<input type="password" name="confirm" autoComplete="new-password" minLength="8" required value={form.confirm} onChange={update} placeholder="Enter your password again" /></label>
@@ -472,6 +473,7 @@ function DashboardPage() {
   const [supplies, setSupplies] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [users, setUsers] = useState([]);
+  const [invitationCodeForm, setInvitationCodeForm] = useState('');
   const [selected, setSelected] = useState(null);
   const [supplyForm, setSupplyForm] = useState(emptySupplyForm);
   const [stepForm, setStepForm] = useState(emptyStepForm);
@@ -506,7 +508,14 @@ function DashboardPage() {
       const data = await apiRequest('/api/supply', {}, token);
       setSupplies(data);
       if (selected) setSelected(data.find((supply) => supply._id === selected._id) || null);
-      if (user.role === 'admin' && tab === 'users') setUsers(await apiRequest('/api/admin/users', {}, token));
+      if (user.role === 'admin' && tab === 'users') {
+        const [team, invitation] = await Promise.all([
+          apiRequest('/api/admin/users', {}, token),
+          apiRequest('/api/admin/invitation-code', {}, token)
+        ]);
+        setUsers(team);
+        setInvitationCodeForm(invitation.code);
+      }
       if (canEdit && tab === 'templates') setTemplates(await apiRequest('/api/templates', {}, token));
     } catch (error) { setNotice({ error: error.message }); }
     finally { setLoading(false); }
@@ -619,6 +628,15 @@ function DashboardPage() {
     if (!window.confirm(`Delete account ${member.email}? This action cannot be undone.`)) return;
     action(() => apiRequest(`/api/admin/users/${member._id}`, { method: 'DELETE' }, token), 'Account deleted.');
   }
+  function saveInvitationCode(event) {
+    event.preventDefault();
+    action(async () => {
+      const result = await apiRequest('/api/admin/invitation-code', {
+        method: 'PUT', body: JSON.stringify({ code: invitationCodeForm })
+      }, token);
+      setInvitationCodeForm(result.code);
+    }, 'Invitation code updated.');
+  }
   function createTemplate(template) {
     return action(() => apiRequest('/api/templates', { method: 'POST', body: JSON.stringify(template) }, token), 'Template created.');
   }
@@ -648,7 +666,7 @@ function DashboardPage() {
     <div className="dashboard-heading"><div><span className="eyebrow">WORKSPACE</span><h1>Supply dashboard</h1><p>Manage supplies and track every step.</p></div><div className="user-chip"><span className="avatar">{user.role === 'admin' ? 'A' : user.role === 'manager' ? 'M' : 'V'}</span><span><b>{roleNames[user.role] || user.role}</b><small>{user.id}</small></span></div></div>
      <div className="tabs"><button className={tab === 'calendar' ? 'active' : ''} onClick={() => setTab('calendar')}>Calendar</button><button className={tab === 'supplies' ? 'active' : ''} onClick={() => setTab('supplies')}>Supplies</button>{canEdit && <button className={tab === 'templates' ? 'active' : ''} onClick={() => setTab('templates')}>Templates</button>}{user.role === 'admin' && <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>User management</button>}</div>
     <FormMessage {...notice} />
-    {tab === 'calendar' ? <CalendarView supplies={supplies} loading={loading} startDate={calendarStartDate} setStartDate={setCalendarStartDate} endDate={calendarEndDate} setEndDate={setCalendarEndDate} canEdit={canEdit} onEditSupply={editSupplyFromCalendar} onEditStep={editStepFromCalendar} onMoveStep={moveStepFromCalendar} /> : tab === 'templates' && canEdit ? <TemplatesView templates={templates} loading={loading} onCreate={createTemplate} onUpdate={updateTemplate} onDelete={deleteTemplate} onApply={applyTemplate} /> : tab === 'users' && user.role === 'admin' ? <section className="panel"><div className="panel-heading"><div><h2>Team</h2><p>View team members and manage their roles.</p></div><span className="count-badge">{users.length} members</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>ROLE</th><th>ACTIONS</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">You</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Role for ${member.email}`}><option value="none">No access</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Administrator</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Delete</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">No users yet.</div>}</div></section> : <>
+    {tab === 'calendar' ? <CalendarView supplies={supplies} loading={loading} startDate={calendarStartDate} setStartDate={setCalendarStartDate} endDate={calendarEndDate} setEndDate={setCalendarEndDate} canEdit={canEdit} onEditSupply={editSupplyFromCalendar} onEditStep={editStepFromCalendar} onMoveStep={moveStepFromCalendar} /> : tab === 'templates' && canEdit ? <TemplatesView templates={templates} loading={loading} onCreate={createTemplate} onUpdate={updateTemplate} onDelete={deleteTemplate} onApply={applyTemplate} /> : tab === 'users' && user.role === 'admin' ? <><section className="panel"><div className="panel-heading"><div><h2>Invitation code</h2><p>Only administrators can view and change the code required for new registrations.</p></div></div><form className="form-stack" onSubmit={saveInvitationCode}><label>Current invitation code<input type="text" value={invitationCodeForm} onChange={(event) => setInvitationCodeForm(event.target.value)} maxLength="200" required autoComplete="off" /></label><button className="button button-primary" disabled={loading || !invitationCodeForm.trim()}>Save invitation code</button></form></section><section className="panel"><div className="panel-heading"><div><h2>Team</h2><p>View team members and manage their roles.</p></div><span className="count-badge">{users.length} members</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>ROLE</th><th>ACTIONS</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">You</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Role for ${member.email}`}><option value="none">No access</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Administrator</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Delete</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">No users yet.</div>}</div></section></> : <>
       {canEdit && <form className="create-panel supply-form-panel" onSubmit={saveSupply}>
         <div className="panel-heading"><div><span className="eyebrow">{editing ? 'EDITING' : 'NEW SUPPLY'}</span><h2>{editing ? 'Edit supply' : 'Add a supply'}</h2></div></div>
         <div className="supply-fields">

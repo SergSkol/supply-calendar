@@ -1,5 +1,7 @@
 # Supply Calendar
 
+![Supply Calendar dashboard showing the calendar interface](public/calendar-preview.svg)
+
 Supply records contain separate fields `title`, `product`, `country`, `status`, `quantity`,  `steps`. Supply status is `draft`, `in progress`, or `closed`.
 
 Each step contains `date`, `title`, `comment`, `status`, `color`, `duration`. Step status is `planned`, `confirmed`, or `finished`; calendar step colors are selected from a palette and are independent of status.
@@ -11,6 +13,8 @@ Managers and administrators can create and delete supply templates from the `Tem
 The dashboard calendar defaults to a 31-day range from 15 days before today through 15 days after today. Choose another start and end date to change the visible range. Managers and administrators can click a supply or step in the calendar to open its existing edit form.
 
 User records contain `email`, a hashed `password`, and `role`.
+
+Registration requires an invitation code. The active code is stored in the `invitationcodes` collection and can be viewed or changed by administrators in the `User management` tab. Codes are required for every new account; existing accounts are unaffected.
 
 Signed-in users can change their password from the navigation menu. Administrators can delete other user accounts from the user management tab; deleting the current administrator account is blocked.
 
@@ -31,7 +35,7 @@ Backend code is in `server/`; frontend source files are in `public/`.
 
 ## Start working:
 
-To bootstrap the first administrator, register an account and change its `role` to `admin` directly in the database (using MongoDB Compass or Atlas). Later users can be promoted from the admin panel.
+To bootstrap the first administrator, create the initial invitation code in MongoDB Compass or Atlas by inserting `{ "_id": "registration", "code": "YourTicket2026" }` into the `invitationcodes` collection. Register with that code, then change the new user's `role` to `admin` directly in the database. The administrator can then view and change the invitation code in the `User management` tab, and promote later users from the admin panel.
 
 ## Deployed
 
