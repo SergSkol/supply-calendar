@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 const User = require('../models/user');
+const InvitationCode = require('../models/invitationCode');
 const { verifyToken, checkRole } = require('../middleware/authMiddleware');
 
 module.exports = function (app) {
@@ -20,6 +21,34 @@ module.exports = function (app) {
     } catch (error) {
       console.error('Unable to list users:', error);
       return res.status(500).json({ error: 'Users could not be loaded.' });
+    }
+  });
+
+  app.get('/api/admin/invitation-code', verifyToken, checkRole(['admin']), async (req, res) => {
+    try {
+      const invitation = await InvitationCode.findById('registration').select('code').lean();
+      return res.json({ code: invitation ? invitation.code : '' });
+    } catch (error) {
+      console.error('Unable to load invitation code:', error);
+      return res.status(500).json({ error: 'Invitation code could not be loaded.' });
+    }
+  });
+
+  app.put('/api/admin/invitation-code', verifyToken, checkRole(['admin']), async (req, res) => {
+    const code = typeof req.body.code === 'string' ? req.body.code.trim() : '';
+    if (!code) return res.status(400).json({ error: 'Invitation code is required.' });
+    if (code.length > 200) return res.status(400).json({ error: 'Invitation code must be 200 characters or fewer.' });
+
+    try {
+      await InvitationCode.findByIdAndUpdate(
+        'registration',
+        { $set: { code } },
+        { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+      );
+      return res.json({ code });
+    } catch (error) {
+      console.error('Unable to update invitation code:', error);
+      return res.status(500).json({ error: 'Invitation code could not be updated.' });
     }
   });
 
