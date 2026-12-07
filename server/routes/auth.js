@@ -5,11 +5,38 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/user');
 const InvitationCode = require('../models/invitationCode');
 const { verifyToken } = require('../middleware/authMiddleware');
-const { sendNewRegistrationNotification } = require('../services/registrationNotifications');
+const { sendFormspreeSubmission, sendNewRegistrationNotification } = require('../services/registrationNotifications');
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 module.exports = function (app) {
+  app.get('/api/auth/profile', verifyToken, async (req, res) => {
+    try {
+      const user = await User.findById(req.user.id).select('email').lean();
+      if (!user) return res.status(404).json({ error: 'User not found.' });
+      return res.json({ email: user.email });
+    } catch (error) {
+      console.error('Unable to load account profile:', error);
+      return res.status(500).json({ error: 'Account profile could not be loaded.' });
+    }
+  });
+
+  app.post('/api/contact', async (req, res) => {
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+    if (!emailPattern.test(email)) return res.status(400).json({ error: 'A valid email address is required.' });
+    if (!message) return res.status(400).json({ error: 'Message is required.' });
+    if (message.length > 5000) return res.status(400).json({ error: 'Message must be 5000 characters or fewer.' });
+
+    try {
+      await sendFormspreeSubmission({ email, subject: 'Contact Us', message });
+      return res.json({ message: 'Your message has been sent.' });
+    } catch (error) {
+      console.error('Contact message could not be sent:', error.message);
+      return res.status(502).json({ error: 'Your message could not be sent. Please try again later.' });
+    }
+  });
+
   app.post('/api/auth/register', async (req, res) => {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const password = typeof req.body.password === 'string' ? req.body.password : '';

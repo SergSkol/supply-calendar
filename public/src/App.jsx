@@ -244,13 +244,91 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
 }
 
 function Shell({ children }) {
-  const { user, logout } = useAuth();
+  const { token, user, logout } = useAuth();
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contactEmail, setContactEmail] = useState('');
+  const [profileEmail, setProfileEmail] = useState('');
+  const [contactMessage, setContactMessage] = useState('');
+  const [contactFeedback, setContactFeedback] = useState(null);
+  const [contactBusy, setContactBusy] = useState(false);
+
+  useEffect(() => {
+    if (!user || !token) {
+      setProfileEmail('');
+      return;
+    }
+    apiRequest('/api/auth/profile', {}, token)
+      .then((profile) => setProfileEmail(profile.email || ''))
+      .catch(() => setProfileEmail(''));
+  }, [user, token]);
+
+  useEffect(() => {
+    if (contactOpen && profileEmail) {
+      setContactEmail((current) => current || profileEmail);
+    }
+  }, [contactOpen, profileEmail]);
+
+  useEffect(() => {
+    if (!contactOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setContactOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [contactOpen]);
+
+  function openContact() {
+    setContactEmail(user ? profileEmail : '');
+    setContactMessage('');
+    setContactFeedback(null);
+    setContactOpen(true);
+  }
+
+  async function submitContact(event) {
+    event.preventDefault();
+    setContactFeedback(null);
+    setContactBusy(true);
+    try {
+      await apiRequest('/api/contact', {
+        method: 'POST',
+        body: JSON.stringify({ email: contactEmail, message: contactMessage })
+      });
+      setContactFeedback({ success: 'Your message has been sent.' });
+      setContactMessage('');
+    } catch (error) {
+      setContactFeedback({ error: error.message });
+    } finally {
+      setContactBusy(false);
+    }
+  }
+
   return <div className="app-shell">
     <header className="topbar">
       <Link className="brand" to={user ? '/dashboard' : '/login'}><span className="brand-mark">S</span> Supply Calendar</Link>
-      <nav>{user ? <><Link to="/account/password">Change password</Link><span className="role-pill">{roleNames[user.role] || user.role}</span><button className="button button-quiet" onClick={logout}>Sign out</button></> : <><Link to="/login">Sign in</Link><Link className="button button-small" to="/register">Create account</Link></>}</nav>
+      <nav>
+        <button type="button" className="contact-us-button" aria-label="Contact Us" title="Contact Us" onClick={openContact}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17V7A1.5 1.5 0 0 1 4 5.5Zm-.1 2.1 7.4 5.6a1.2 1.2 0 0 0 1.4 0l7.4-5.6" /></svg>
+        </button>
+        {user ? <><Link to="/account/password">Change password</Link><span className="role-pill">{roleNames[user.role] || user.role}</span><button className="button button-quiet" onClick={logout}>Sign out</button></> : <><Link to="/login">Sign in</Link><Link className="button button-small" to="/register">Create account</Link></>}
+      </nav>
     </header>
     <main className="main-content">{children}</main>
+    {contactOpen && <div className="contact-modal-backdrop" onClick={(event) => {
+      if (event.target === event.currentTarget) setContactOpen(false);
+    }}>
+      <section className="contact-modal" role="dialog" aria-modal="true" aria-labelledby="contact-modal-title">
+        <div className="contact-modal-heading">
+          <div><h2 id="contact-modal-title">Contact Us</h2><p>Send a message to the Supply Calendar team.</p></div>
+          <button type="button" className="contact-modal-close" aria-label="Close contact form" onClick={() => setContactOpen(false)}>×</button>
+        </div>
+        {contactFeedback && <FormMessage {...contactFeedback} />}
+        <form className="contact-form" onSubmit={submitContact}>
+          <label>Email<input type="email" value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} required maxLength="254" autoComplete="email" /></label>
+          <label>Message<textarea value={contactMessage} onChange={(event) => setContactMessage(event.target.value)} required maxLength="5000" rows="6" /></label>
+          <button className="button button-primary" disabled={contactBusy || !contactEmail.trim() || !contactMessage.trim()}>{contactBusy ? 'Sending…' : 'Send message'}</button>
+        </form>
+      </section>
+    </div>}
     <footer>Supply Calendar <span>Plan your supplies together</span></footer>
   </div>;
 }

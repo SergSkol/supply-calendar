@@ -2,11 +2,10 @@
 
 const https = require('https');
 
-function sendNewRegistrationNotification(newUserEmail) {
+function sendFormspreeSubmission({ email, subject, message }) {
   const endpoint = process.env.FORMSPREE_ENDPOINT;
   if (!endpoint) {
-    console.warn('Registration notification skipped: FORMSPREE_ENDPOINT is not configured.');
-    return Promise.resolve();
+    return Promise.reject(new Error('FORMSPREE_ENDPOINT is not configured.'));
   }
 
   let endpointUrl;
@@ -21,9 +20,9 @@ function sendNewRegistrationNotification(newUserEmail) {
 
   const appUrl = process.env.APP_URL || 'http://localhost:3000';
   const body = JSON.stringify({
-    email: newUserEmail,
-    subject: 'New user registration',
-    message: `A new user registered: ${newUserEmail}`
+    email,
+    subject,
+    message
   });
 
   return new Promise((resolve, reject) => {
@@ -32,6 +31,7 @@ function sendNewRegistrationNotification(newUserEmail) {
       path: endpointUrl.pathname,
       method: 'POST',
       headers: {
+        Accept: 'application/json',
         Referer: `${appUrl.replace(/\/$/, '')}/register`,
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(body)
@@ -53,4 +53,12 @@ function sendNewRegistrationNotification(newUserEmail) {
   });
 }
 
-module.exports = { sendNewRegistrationNotification };
+function sendNewRegistrationNotification(newUserEmail) {
+  return sendFormspreeSubmission({
+    email: newUserEmail,
+    subject: 'New user registration',
+    message: `A new user registered: ${newUserEmail}`
+  });
+}
+
+module.exports = { sendFormspreeSubmission, sendNewRegistrationNotification };
