@@ -18,6 +18,26 @@ User records contain `email`, a hashed `password`, and `role`.
 
 Registration requires an invitation code. The active code is stored in the `invitationcodes` collection and can be viewed or changed by administrators in the `User management` tab. Codes are required for every new account.
 
+## Notifications and Contact Us
+
+The app uses one Formspree form endpoint for both new-user registration notifications and messages submitted through the `Contact Us` form. After a successful registration, the app sends a notification containing the new user's email. Contact Us messages include the sender's email and message; signed-in users have their account email filled in automatically.
+
+To configure Formspree:
+
+1. Create a form in the Formspree dashboard and set its notification recipient in the form's Workflow settings.
+2. Set `FORMSPREE_ENDPOINT` to the form's endpoint URL, in the format `https://formspree.io/f/<form-id>`. Do not use the legacy email-based URL format.
+3. Set `APP_URL` to the public base URL of the deployed app, without a trailing slash. The app uses it to set the form submission referrer; for example, `https://supply-calendar.onrender.com`.
+4. Add both variables to the local `.env` file for local development and to the deployment environment (for example, Render's Environment settings) for the deployed app.
+
+Example:
+
+```env
+FORMSPREE_ENDPOINT=https://formspree.io/f/your-form-id
+APP_URL=https://your-app.example.com
+```
+
+If Formspree rejects a submission or is unavailable, the registration still succeeds. Contact Us displays an error so the sender can try again.
+
 Signed-in users can change their password from the navigation menu. Administrators can delete other user accounts from the user management tab; deleting the current administrator account is blocked.
 
 New accounts start with the `none` role and see only an access-pending screen. An administrator can assign `viewer`, `manager`, `admin`, or `none` from the user management tab. Users must sign out and back in after a role change.
