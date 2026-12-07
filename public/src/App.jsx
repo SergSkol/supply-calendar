@@ -222,7 +222,11 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
                       }
                     } : undefined}
                   >
-                    {!compact && <span className="calendar-step-details">
+                    {compact ? <span className="calendar-step-tooltip" aria-hidden="true">
+                      <b>{step.title}</b>
+                      <span className="calendar-step-tooltip-status">{stepStatusNames[step.status] || step.status}</span>
+                      {step.comment && <span className="calendar-step-tooltip-comment">{step.comment}</span>}
+                    </span> : <span className="calendar-step-details">
                       <b>{step.title}</b>
                       {step.comment && <span>{step.comment}</span>}
                     </span>}
