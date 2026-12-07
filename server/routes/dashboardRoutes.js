@@ -78,6 +78,7 @@ module.exports = function (app) {
     }
   });
 
+
   app.delete('/api/admin/users/:id', verifyToken, checkRole(['admin']), async (req, res) => {
     const { id } = req.params;
     if (!mongoose.isValidObjectId(id)) {
