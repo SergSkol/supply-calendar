@@ -10,13 +10,15 @@ Managers and administrators can add, edit, and delete supply steps from the dash
 
 Managers and administrators can create and delete supply templates from the `Templates` tab. Applying a template asks for the first step date; each later step date is calculated from the previous step date plus that step's `duration`. The new supply starts as `draft` with quantity `0`.
 
-The dashboard calendar defaults to a 31-day range from 15 days before today through 15 days after today. Choose another start and end date to change the visible range. Managers and administrators can click a supply or step in the calendar to open its existing edit form.
+The dashboard calendar defaults to a 31-day range from 15 days before today through 15 days after today. Choose another start and end date to change the visible range. Managers and administrators can click a supply or step in the calendar to open its edit form.
 
 User records contain `email`, a hashed `password`, and `role`.
 
-Registration requires an invitation code. The active code is stored in the `invitationcodes` collection and can be viewed or changed by administrators in the `User management` tab. Codes are required for every new account; existing accounts are unaffected.
+Registration requires an invitation code. The active code is stored in the `invitationcodes` collection and can be viewed or changed by administrators in the `User management` tab. Codes are required for every new account.
 
 Signed-in users can change their password from the navigation menu. Administrators can delete other user accounts from the user management tab; deleting the current administrator account is blocked.
+
+New accounts start with the `none` role and see only an access-pending screen. An administrator can assign `viewer`, `manager`, `admin`, or `none` from the user management tab. Users must sign out and back in after a role change.
 
 ## How to run local:
 
@@ -29,8 +31,7 @@ Open http://localhost:3000
 
 `npm start` builds the React app from `public/` before starting the API server. For frontend development with hot reload, run `npm run dev` in another terminal while the API server is running.
 
-The app includes `/register`, `/login`, and the protected `/dashboard`. New accounts start with the `none` role and see only an access-pending screen. An administrator can assign `viewer`, `manager`, `admin`, or `none` from the user management tab. Users must sign out and back in after a role change.
-
+The app includes `/register`, `/login`, and the protected `/dashboard`. 
 Backend code is in `server/`; frontend source files are in `public/`.
 
 ## Start working:
