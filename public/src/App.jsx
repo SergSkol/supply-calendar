@@ -222,12 +222,19 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
                       }
                     } : undefined}
                   >
+                    {compact && ['confirmed', 'finished'].includes(step.status) && <span className={`calendar-step-status-icon calendar-step-status-icon-${step.status}`} aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        {step.status === 'finished' && <circle cx="12" cy="12" r="9.25" />}
+                        <path d="m6.5 12.5 3.7 3.7 7.6-8" />
+                      </svg>
+                    </span>}
                     {compact ? <span className="calendar-step-tooltip" aria-hidden="true">
                       <b>{step.title}</b>
                       <span className="calendar-step-tooltip-status">{stepStatusNames[step.status] || step.status}</span>
                       {step.comment && <span className="calendar-step-tooltip-comment">{step.comment}</span>}
                     </span> : <span className="calendar-step-details">
                       <b>{step.title}</b>
+                      <span className="calendar-step-details-status">{stepStatusNames[step.status] || step.status}</span>
                       {step.comment && <span>{step.comment}</span>}
                     </span>}
                   </article>)}
