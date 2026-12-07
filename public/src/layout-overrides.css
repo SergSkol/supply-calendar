@@ -4,11 +4,12 @@
 }
 
 .calendar-table {
-  --supply-title-width: 4.5vw;
-  --supply-product-width: 4.5vw;
-  --supply-quantity-width: 3vw;
-  --supply-country-width: 4vw;
-  --supply-status-width: 4vw;
+  --supply-title-width: 90px;
+  --supply-product-width: 88px;
+  --supply-quantity-width: 54px;
+  --supply-country-width: 74px;
+  --supply-status-width: 68px;
+  min-width: 0;
 }
 
 .calendar-col-title { width: var(--supply-title-width); }
@@ -21,6 +22,42 @@
 .calendar-table .calendar-left-quantity { left: calc(var(--supply-title-width) + var(--supply-product-width)); }
 .calendar-table .calendar-left-country { left: calc(var(--supply-title-width) + var(--supply-product-width) + var(--supply-quantity-width)); }
 .calendar-table .calendar-left-status { left: calc(var(--supply-title-width) + var(--supply-product-width) + var(--supply-quantity-width) + var(--supply-country-width)); }
+
+.invitation-code-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin: 0 24px 20px;
+}
+
+.invitation-code-form .invitation-code-field {
+  display: grid;
+  flex: 0 1 320px;
+  gap: 8px;
+}
+
+.invitation-code-form input {
+  width: 100%;
+}
+
+.invitation-code-form button {
+  flex: 0 0 auto;
+  height: 40px;
+  padding: 0 14px;
+  font-size: 11px;
+}
+
+@media (max-width: 540px) {
+  .invitation-code-form {
+    align-items: stretch;
+    flex-wrap: wrap;
+    margin: 0 18px 18px;
+  }
+
+  .invitation-code-form .invitation-code-field {
+    flex-basis: 100%;
+  }
+}
 
 .calendar-col-date {
   width: 29px;
