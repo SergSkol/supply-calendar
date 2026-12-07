@@ -1,5 +1,7 @@
 # Supply Calendar
 
+Stay on top of supplies. One place to plan supplies, track steps, and coordinate your team.
+
 ![Supply Calendar dashboard showing the calendar interface](public/calendar-preview.svg)
 
 Supply records contain separate fields `title`, `product`, `country`, `status`, `quantity`,  `steps`. Supply status is `draft`, `in progress`, or `closed`.
