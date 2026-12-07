@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/user');
 const InvitationCode = require('../models/invitationCode');
 const { verifyToken } = require('../middleware/authMiddleware');
+const { sendNewRegistrationNotification } = require('../services/registrationNotifications');
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -38,6 +39,11 @@ module.exports = function (app) {
         password: await bcrypt.hash(password, 12)
       });
       await user.save();
+      try {
+        await sendNewRegistrationNotification(user.email);
+      } catch (notificationError) {
+        console.error('Registration notification could not be sent:', notificationError.message);
+      }
       return res.status(201).json({ message: 'Registration successful. Your account is waiting for an administrator to assign a role.' });
     } catch (error) {
       if (error && error.code === 11000) {
