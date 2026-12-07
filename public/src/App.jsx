@@ -90,7 +90,7 @@ function exportSuppliesToCsv(supplies) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, canEdit, onEditSupply, onEditStep, onMoveStep }) {
+function CalendarView({ supplies, loading, startDate, setStartDate, endDate, setEndDate, compact, setCompact, canEdit, onEditSupply, onEditStep, onMoveStep }) {
   const dates = makeDateRange(startDate, endDate);
   const today = formatDateInput(new Date());
   const invalidRange = !dates.length;
@@ -114,6 +114,10 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
     <div className="calendar-controls">
       <div><h2>Supply calendar</h2><p>Steps are arranged by their scheduled date.</p></div>
       <div className="calendar-range">
+        <label className="calendar-compact-toggle">
+          <input type="checkbox" checked={compact} onChange={(event) => setCompact(event.target.checked)} />
+          Compact
+        </label>
         <label><input type="date" aria-label="Start date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
         <span>—</span>
         <label><input type="date" aria-label="End date" value={endDate} min={startDate} onChange={(event) => setEndDate(event.target.value)} /></label>
@@ -150,7 +154,7 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
         <colgroup>
           <col className="calendar-col-title" /><col className="calendar-col-product" /><col className="calendar-col-quantity" />
           <col className="calendar-col-country" /><col className="calendar-col-status" />
-          <col span={dates.length} className="calendar-col-date" />
+          <col span={dates.length} className="calendar-col-date" style={{ width: compact ? '29px' : '110px' }} />
         </colgroup>
         <thead>
           <tr>
@@ -194,7 +198,7 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
               >
                 {steps.length > 0 && <div className="calendar-step-group" style={{ '--event-count': steps.length }}>
                   {steps.map((step, index) => <article
-                    className={`calendar-step ${canEdit ? 'calendar-step-clickable' : ''}${canEdit ? ' calendar-step-draggable' : ''}`}
+                    className={`calendar-step${compact ? ' calendar-step-compact' : ' calendar-step-detailed'} ${canEdit ? 'calendar-step-clickable' : ''}${canEdit ? ' calendar-step-draggable' : ''}`}
                     style={{ backgroundColor: step.color || STEP_COLORS[0] }}
                     key={step._id || `${date}-${index}`}
                     draggable={Boolean(canEdit && step._id)}
@@ -218,11 +222,10 @@ function CalendarView({ supplies, loading, startDate, setStartDate, endDate, set
                       }
                     } : undefined}
                   >
-                    <span className="calendar-step-tooltip" aria-hidden="true">
+                    {!compact && <span className="calendar-step-details">
                       <b>{step.title}</b>
-                      <span className="calendar-step-tooltip-status">{stepStatusNames[step.status] || step.status}</span>
-                      {step.comment && <span className="calendar-step-tooltip-comment">{step.comment}</span>}
-                    </span>
+                      {step.comment && <span>{step.comment}</span>}
+                    </span>}
                   </article>)}
                 </div>}
               </td>;
@@ -481,6 +484,14 @@ function DashboardPage() {
   const [editingStep, setEditingStep] = useState(null);
   const [calendarEdit, setCalendarEdit] = useState(false);
   const [tab, setTab] = useState('calendar');
+  const [calendarCompact, setCalendarCompact] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('supplyCalendarCompact');
+      return saved === null ? true : saved === 'true';
+    } catch (error) {
+      return true;
+    }
+  });
   const stepEditorRef = useRef(null);
   const [calendarStartDate, setCalendarStartDate] = useState(() => {
     const date = new Date();
@@ -495,6 +506,14 @@ function DashboardPage() {
   const [notice, setNotice] = useState({});
   const [loading, setLoading] = useState(true);
   const canEdit = ['admin', 'manager'].includes(user.role);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('supplyCalendarCompact', String(calendarCompact));
+    } catch (error) {
+      // The in-memory preference still works when browser storage is unavailable.
+    }
+  }, [calendarCompact]);
 
   useEffect(() => {
     if (tab === 'supplies' && editingStep && stepEditorRef.current) {
@@ -666,7 +685,7 @@ function DashboardPage() {
     <div className="dashboard-heading"><div><span className="eyebrow">WORKSPACE</span><h1>Supply dashboard</h1><p>Manage supplies and track every step.</p></div><div className="user-chip"><span className="avatar">{user.role === 'admin' ? 'A' : user.role === 'manager' ? 'M' : 'V'}</span><span><b>{roleNames[user.role] || user.role}</b><small>{user.id}</small></span></div></div>
      <div className="tabs"><button className={tab === 'calendar' ? 'active' : ''} onClick={() => setTab('calendar')}>Calendar</button><button className={tab === 'supplies' ? 'active' : ''} onClick={() => setTab('supplies')}>Supplies</button>{canEdit && <button className={tab === 'templates' ? 'active' : ''} onClick={() => setTab('templates')}>Templates</button>}{user.role === 'admin' && <button className={tab === 'users' ? 'active' : ''} onClick={() => setTab('users')}>User management</button>}</div>
     <FormMessage {...notice} />
-    {tab === 'calendar' ? <CalendarView supplies={supplies} loading={loading} startDate={calendarStartDate} setStartDate={setCalendarStartDate} endDate={calendarEndDate} setEndDate={setCalendarEndDate} canEdit={canEdit} onEditSupply={editSupplyFromCalendar} onEditStep={editStepFromCalendar} onMoveStep={moveStepFromCalendar} /> : tab === 'templates' && canEdit ? <TemplatesView templates={templates} loading={loading} onCreate={createTemplate} onUpdate={updateTemplate} onDelete={deleteTemplate} onApply={applyTemplate} /> : tab === 'users' && user.role === 'admin' ? <><section className="panel"><div className="panel-heading"><div><h2>Invitation code</h2><p>Only administrators can view and change the code required for new registrations.</p></div></div><form className="form-stack" onSubmit={saveInvitationCode}><label>Current invitation code<input type="text" value={invitationCodeForm} onChange={(event) => setInvitationCodeForm(event.target.value)} maxLength="200" required autoComplete="off" /></label><button className="button button-primary" disabled={loading || !invitationCodeForm.trim()}>Save invitation code</button></form></section><section className="panel"><div className="panel-heading"><div><h2>Team</h2><p>View team members and manage their roles.</p></div><span className="count-badge">{users.length} members</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>ROLE</th><th>ACTIONS</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">You</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Role for ${member.email}`}><option value="none">No access</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Administrator</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Delete</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">No users yet.</div>}</div></section></> : <>
+    {tab === 'calendar' ? <CalendarView supplies={supplies} loading={loading} startDate={calendarStartDate} setStartDate={setCalendarStartDate} endDate={calendarEndDate} setEndDate={setCalendarEndDate} compact={calendarCompact} setCompact={setCalendarCompact} canEdit={canEdit} onEditSupply={editSupplyFromCalendar} onEditStep={editStepFromCalendar} onMoveStep={moveStepFromCalendar} /> : tab === 'templates' && canEdit ? <TemplatesView templates={templates} loading={loading} onCreate={createTemplate} onUpdate={updateTemplate} onDelete={deleteTemplate} onApply={applyTemplate} /> : tab === 'users' && user.role === 'admin' ? <><section className="panel"><div className="panel-heading"><div><h2>Invitation code</h2><p>Only administrators can view and change the code required for new registrations.</p></div></div><form className="form-stack invitation-code-form" onSubmit={saveInvitationCode}><label className="invitation-code-field">Current invitation code<input type="text" value={invitationCodeForm} onChange={(event) => setInvitationCodeForm(event.target.value)} maxLength="200" required autoComplete="off" /></label><button className="button button-primary" disabled={loading || !invitationCodeForm.trim()}>Save invitation code</button></form></section><section className="panel"><div className="panel-heading"><div><h2>Team</h2><p>View team members and manage their roles.</p></div><span className="count-badge">{users.length} members</span></div><div className="table-wrap"><table><thead><tr><th>EMAIL</th><th>ROLE</th><th>ACTIONS</th></tr></thead><tbody>{users.map((member) => <tr key={member._id}><td className="email-cell">{member.email}{member._id === user.id && <span className="you-tag">You</span>}</td><td><select value={member.role} disabled={member._id === user.id} onChange={(event) => changeRole(member._id, event.target.value)} aria-label={`Role for ${member.email}`}><option value="none">No access</option><option value="viewer">Viewer</option><option value="manager">Manager</option><option value="admin">Administrator</option></select></td><td><button className="text-button danger-text" disabled={member._id === user.id} onClick={() => deleteUser(member)}>Delete</button></td></tr>)}</tbody></table>{!users.length && <div className="empty-state">No users yet.</div>}</div></section></> : <>
       {canEdit && <form className="create-panel supply-form-panel" onSubmit={saveSupply}>
         <div className="panel-heading"><div><span className="eyebrow">{editing ? 'EDITING' : 'NEW SUPPLY'}</span><h2>{editing ? 'Edit supply' : 'Add a supply'}</h2></div></div>
         <div className="supply-fields">
